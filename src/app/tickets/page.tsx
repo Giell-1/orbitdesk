@@ -1,0 +1,80 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { requireHelpdeskAccess } from "@/lib/auth";
+import { logoutAction } from "@/lib/auth-actions";
+import HelpdeskDashboard from "@/components/helpdesk-dashboard";
+
+export const metadata = {
+  title: "OrbitDesk | Helpdesk Tickets",
+};
+
+const helpdeskRoleLabels: Record<string, string> = {
+  MANAGER: "Helpdesk Manager",
+  TECHNICIAN: "Helpdesk Technician",
+};
+
+export default function TicketsPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="inventory-shell">
+          <div className="inventory-content">
+            <div className="empty-search">Loading helpdesk tickets...</div>
+          </div>
+        </main>
+      }
+    >
+      <TicketsContent />
+    </Suspense>
+  );
+}
+
+async function TicketsContent() {
+  const user = await requireHelpdeskAccess();
+
+  const isSuperAdmin = user.systemRole === "SUPER_ADMIN";
+  const roleName = isSuperAdmin
+    ? "System Administrator"
+    : user.helpdeskRole
+      ? helpdeskRoleLabels[user.helpdeskRole]
+      : "Helpdesk";
+
+  return (
+    <main className="inventory-shell">
+      <header className="inventory-topbar">
+        <Link href={isSuperAdmin ? "/" : "/tickets"} className="inventory-brand">
+          <span className="inventory-brand-mark">O</span>
+          <span>
+            Orbit<strong>Desk</strong>
+          </span>
+        </Link>
+
+        <div className="inventory-topbar-right">
+          {(isSuperAdmin || user.assetRole) && (
+            <Link href="/assets" className="inventory-secondary-button">
+              Asset Inventory
+            </Link>
+          )}
+
+          <div className="inventory-user">
+            <span className="inventory-user-dot" />
+            <span>
+              <strong>{user.fullName}</strong>
+              <small>{roleName}</small>
+            </span>
+          </div>
+
+          <form action={logoutAction}>
+            <button className="inventory-logout" type="submit">
+              Sign out
+            </button>
+          </form>
+        </div>
+      </header>
+
+      <div className="inventory-content">
+        <HelpdeskDashboard />
+      </div>
+    </main>
+  );
+}
