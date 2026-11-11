@@ -79,18 +79,28 @@ export default function TicketTabNotifications() {
       if (!stored) window.localStorage.setItem(STORAGE_KEY, initial);
     }
 
-    if (watchingHelpdesk) {
+    const markSeen = () => {
       const now = new Date().toISOString();
       lastSeenRef.current = now;
       window.localStorage.setItem(STORAGE_KEY, now);
       applyTitle(0);
       applyFavicon(0, originalIconRef.current);
-      return;
+    };
+
+    // Viewing the helpdesk is an acknowledgement, but a backgrounded app tab
+    // should still collect tickets the user has not looked at yet.
+    if (watchingHelpdesk && !document.hidden) {
+      markSeen();
     }
 
     let cancelled = false;
 
     const poll = async () => {
+      if (watchingHelpdesk && !document.hidden) {
+        markSeen();
+        return;
+      }
+
       try {
         const summary = await getTicketNotificationSummary(
           lastSeenRef.current
@@ -110,7 +120,11 @@ export default function TicketTabNotifications() {
     const timer = window.setInterval(() => void poll(), POLL_INTERVAL);
 
     const onVisibilityChange = () => {
-      if (!document.hidden) void poll();
+      if (!document.hidden && watchingHelpdesk) {
+        markSeen();
+      } else {
+        void poll();
+      }
     };
 
     document.addEventListener("visibilitychange", onVisibilityChange);
