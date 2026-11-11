@@ -27,12 +27,19 @@ type HelpdeskStats = {
 type RecentTicket = {
   id: string;
   ticketNumber: string;
-  title: string;
+  title: string | null;
+  description: string;
   requesterName: string;
-  category: string;
+  branch: string | null;
+  category: string | null;
   priority: string;
   status: string;
 };
+
+function recentTicketLabel(title: string | null, description: string) {
+  const text = title?.trim() || description.trim();
+  return text.length > 70 ? `${text.slice(0, 70).trimEnd()}…` : text;
+}
 
 const ticketCategoryLabels: Record<string, string> = {
   HARDWARE: "Hardware",
@@ -45,21 +52,21 @@ const ticketCategoryLabels: Record<string, string> = {
 };
 
 const ticketStatusLabels: Record<string, string> = {
-  OPEN: "Open",
-  ASSIGNED: "Assigned",
-  IN_PROGRESS: "In Progress",
   PENDING: "Pending",
-  RESOLVED: "Resolved",
-  CLOSED: "Closed",
+  IN_PROGRESS: "In Progress",
+  RESOLVED: "Resolved / Closed",
+  OPEN: "Pending",
+  ASSIGNED: "In Progress",
+  CLOSED: "Resolved / Closed",
 };
 
 const ticketStatusClasses: Record<string, string> = {
-  OPEN: "status-open",
-  ASSIGNED: "status-open",
-  IN_PROGRESS: "status-progress",
   PENDING: "status-pending",
+  IN_PROGRESS: "status-progress",
   RESOLVED: "status-resolved",
-  CLOSED: "status-closed",
+  OPEN: "status-pending",
+  ASSIGNED: "status-progress",
+  CLOSED: "status-resolved",
 };
 
 const ticketPriorityClasses: Record<string, string> = {
@@ -552,7 +559,7 @@ export default function AdminDashboard({
                         <tbody>
                           {filteredTickets.map((ticket) => (
                             <tr key={ticket.id}>
-                              <td><div className="ticket-title">{ticket.title}</div><div className="ticket-id">{ticket.ticketNumber} · {ticketCategoryLabels[ticket.category] ?? ticket.category}</div></td>
+                              <td><div className="ticket-title">{recentTicketLabel(ticket.title, ticket.description)}</div><div className="ticket-id">{ticket.ticketNumber} · {ticket.category ? (ticketCategoryLabels[ticket.category] ?? ticket.category) : "Uncategorized"}{ticket.branch ? ` · ${ticket.branch}` : ""}</div></td>
                               <td>{ticket.requesterName}</td>
                               <td><span className={`priority ${ticketPriorityClasses[ticket.priority] ?? ""}`}>{ticket.priority}</span></td>
                               <td><span className={`status-pill ${ticketStatusClasses[ticket.status] ?? ""}`}>{ticketStatusLabels[ticket.status] ?? ticket.status}</span></td>

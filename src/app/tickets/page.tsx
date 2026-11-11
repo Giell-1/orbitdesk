@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { requireHelpdeskAccess } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getCurrentUser, requireHelpdeskAccess } from "@/lib/auth";
 import { logoutAction } from "@/lib/auth-actions";
 import HelpdeskDashboard from "@/components/helpdesk-dashboard";
 
@@ -30,6 +31,14 @@ export default function TicketsPage() {
 }
 
 async function TicketsContent() {
+  // The public can submit tickets without an account. Send signed-out
+  // visitors straight to the public intake form instead of the login page.
+  const currentUser = await getCurrentUser();
+
+  if (!currentUser) {
+    redirect("/request");
+  }
+
   const user = await requireHelpdeskAccess();
 
   const isSuperAdmin = user.systemRole === "SUPER_ADMIN";

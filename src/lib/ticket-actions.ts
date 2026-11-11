@@ -7,6 +7,9 @@ import { revalidatePath } from "next/cache";
 import type { Prisma } from "../../generated/prisma/client";
 import { prisma } from "./prisma";
 import { requireHelpdeskAccess } from "./auth";
+import { generateTicketNumber } from "./ticket-number";
+import { TICKET_BRANCHES } from "./ticket-constants";
+import { sendNewTicketNotifications } from "./ticket-email";
 
 const TICKET_CATEGORIES = [
   "HARDWARE",
@@ -39,23 +42,19 @@ const optionalText = (max: number) =>
 
 const createSchema = z.object({
   requesterName: z.string().trim().min(2).max(120),
-  requesterEmployeeId: optionalText(50),
-  requesterEmail: z
-    .union([z.literal(""), z.string().trim().email().max(190)])
-    .optional()
-    .transform(value => (value ? value : null)),
-  requesterPhone: optionalText(40),
-  departmentId: optionalText(191),
-  title: z.string().trim().min(3).max(150),
+  requesterEmail: z.string().trim().email().max(190),
+  requesterPhone: z.string().trim().min(5).max(40),
+  departmentId: z.string().trim().min(1).max(191),
+  branch: z.enum(TICKET_BRANCHES),
+  anydeskAddress: optionalText(120),
   description: z.string().trim().min(5).max(4000),
-  category: z.enum(TICKET_CATEGORIES),
-  priority: z.enum(TICKET_PRIORITIES),
 });
 
 const updateSchema = z.object({
   ticketId: z.string().min(1),
   status: z.enum(TICKET_STATUSES),
   priority: z.enum(TICKET_PRIORITIES),
+  category: z.enum(TICKET_CATEGORIES).nullable(),
   assignedToId: z.string().min(1).nullable(),
 });
 
@@ -73,12 +72,12 @@ const reportSchema = z.object({
 });
 
 const reportStatusLabels: Record<string, string> = {
-  OPEN: "Open",
-  ASSIGNED: "Assigned",
+  OPEN: "Pending",
+  ASSIGNED: "In Progress",
   IN_PROGRESS: "In Progress",
   PENDING: "Pending",
-  RESOLVED: "Resolved",
-  CLOSED: "Closed",
+  RESOLVED: "Resolved / Closed",
+  CLOSED: "Resolved / Closed",
 };
 
 const reportCategoryLabels: Record<string, string> = {
@@ -120,30 +119,6 @@ function csvTimestamp(value: Date | null | undefined) {
   return value ? value.toISOString() : "";
 }
 
-function todayTicketNumber(existingNumber: string | null | undefined) {
-  const year = new Date().getFullYear();
-  const prefix = `TKT-${year}-`;
-  const sequence = existingNumber
-    ? Number(existingNumber.slice(prefix.length))
-    : 0;
-  const next = Number.isFinite(sequence) ? sequence + 1 : 1;
-
-  return `${prefix}${String(next).padStart(4, "0")}`;
-}
-
-async function generateTicketNumber() {
-  const year = new Date().getFullYear();
-  const prefix = `TKT-${year}-`;
-
-  const lastTicket = await prisma.ticket.findFirst({
-    where: { ticketNumber: { startsWith: prefix } },
-    orderBy: { ticketNumber: "desc" },
-    select: { ticketNumber: true },
-  });
-
-  return todayTicketNumber(lastTicket?.ticketNumber);
-}
-
 export async function getTicketWorkspaceData() {
   await requireHelpdeskAccess();
 
@@ -158,6 +133,8 @@ export async function getTicketWorkspaceData() {
         requesterEmployeeId: true,
         requesterEmail: true,
         requesterPhone: true,
+        branch: true,
+        anydeskAddress: true,
         title: true,
         description: true,
         category: true,
@@ -177,7 +154,16 @@ export async function getTicketWorkspaceData() {
     prisma.user.findMany({
       where: { accountStatus: "APPROVED", helpdeskRole: { not: null } },
       orderBy: { fullName: "asc" },
-      select: { id: true, fullName: true, helpdeskRole: true },
+      select: {
+        id: true,
+        fullName: true,
+        helpdeskRole: true,
+        _count: {
+          select: {
+            assignedTickets: { where: { status: { notIn: ["RESOLVED", "CLOSED"] } } },
+          },
+        },
+      },
     }),
     prisma.department.findMany({
       where: { isActive: true },
@@ -243,7 +229,9 @@ export async function getTicketSummary() {
         id: true,
         ticketNumber: true,
         title: true,
+        description: true,
         requesterName: true,
+        branch: true,
         category: true,
         priority: true,
         status: true,
@@ -290,6 +278,8 @@ export async function getTicketDetail(ticketId: string) {
       requesterEmployeeId: true,
       requesterEmail: true,
       requesterPhone: true,
+      branch: true,
+      anydeskAddress: true,
       title: true,
       description: true,
       category: true,
@@ -327,7 +317,7 @@ export async function createTicket(input: unknown) {
     return {
       success: false as const,
       message:
-        "Please check the ticket details. Requester, title, description, category and priority are required.",
+        "Please check the ticket details. Requester, email, phone, department, branch and description are required.",
     };
   }
 
@@ -342,15 +332,25 @@ export async function createTicket(input: unknown) {
           data: {
             ticketNumber,
             requesterName: data.requesterName,
-            requesterEmployeeId: data.requesterEmployeeId,
             requesterEmail: data.requesterEmail,
             requesterPhone: data.requesterPhone,
             departmentId: data.departmentId,
-            title: data.title,
+            branch: data.branch,
+            anydeskAddress: data.anydeskAddress,
+            title: null,
             description: data.description,
-            category: data.category,
-            priority: data.priority,
-            status: "OPEN",
+            category: null,
+            priority: "MEDIUM",
+            status: "PENDING",
+          },
+          select: {
+            id: true,
+            ticketNumber: true,
+            createdAt: true,
+            requesterName: true,
+            priority: true,
+            category: true,
+            department: { select: { name: true } },
           },
         });
 
@@ -375,6 +375,16 @@ export async function createTicket(input: unknown) {
 
       revalidatePath("/tickets");
       revalidatePath("/");
+
+      await sendNewTicketNotifications({
+        ticketNumber: ticket.ticketNumber,
+        requesterName: data.requesterName,
+        requesterEmail: data.requesterEmail,
+        description: data.description,
+        branch: data.branch,
+        departmentName: ticket.department?.name ?? null,
+        submittedAt: ticket.createdAt,
+      }).catch(() => undefined);
 
       return {
         success: true as const,
@@ -426,6 +436,7 @@ export async function updateTicket(input: unknown) {
       ticketNumber: true,
       status: true,
       priority: true,
+      category: true,
       assignedToId: true,
       resolvedAt: true,
       closedAt: true,
@@ -457,8 +468,7 @@ export async function updateTicket(input: unknown) {
     }
   }
 
-  const status =
-    data.assignedToId && data.status === "OPEN" ? "ASSIGNED" : data.status;
+  const status = data.status;
   const now = new Date();
   const wasResolved =
     existing.status === "RESOLVED" || existing.status === "CLOSED";
@@ -468,12 +478,7 @@ export async function updateTicket(input: unknown) {
         ? existing.resolvedAt ?? now
         : now
       : null;
-  const closedAt =
-    status === "CLOSED"
-      ? existing.status === "CLOSED"
-        ? existing.closedAt ?? now
-        : now
-      : null;
+  const closedAt = null;
 
   try {
     await prisma.$transaction([
@@ -482,6 +487,7 @@ export async function updateTicket(input: unknown) {
         data: {
           status,
           priority: data.priority,
+          category: data.category,
           assignedToId: data.assignedToId,
           resolvedAt,
           closedAt,
@@ -501,6 +507,8 @@ export async function updateTicket(input: unknown) {
             status,
             previousPriority: existing.priority,
             priority: data.priority,
+            previousCategory: existing.category,
+            category: data.category,
             previousAssigneeId: existing.assignedToId,
             assignedToId: data.assignedToId,
           },
@@ -520,11 +528,9 @@ export async function updateTicket(input: unknown) {
   return {
     success: true as const,
     message:
-      status === "CLOSED" && closedAt
-        ? `Ticket ${existing.ticketNumber} closed at ${closedAt.toLocaleString()}.`
-        : status === "RESOLVED" && resolvedAt
-          ? `Ticket ${existing.ticketNumber} resolved at ${resolvedAt.toLocaleString()}.`
-          : `Ticket ${existing.ticketNumber} updated.`,
+      status === "RESOLVED" && resolvedAt
+        ? `Ticket ${existing.ticketNumber} resolved at ${resolvedAt.toLocaleString()}.`
+        : `Ticket ${existing.ticketNumber} updated.`,
   };
 }
 
@@ -579,10 +585,13 @@ export async function generateTicketReport(input: unknown) {
       select: {
         ticketNumber: true,
         title: true,
+        description: true,
         requesterName: true,
         requesterEmployeeId: true,
         requesterEmail: true,
         requesterPhone: true,
+        branch: true,
+        anydeskAddress: true,
         category: true,
         priority: true,
         status: true,
@@ -604,12 +613,14 @@ export async function generateTicketReport(input: unknown) {
 
   const header = [
     "Ticket Number",
-    "Title",
+    "Description",
     "Requester",
     "Employee ID",
     "Email",
     "Phone",
     "Department",
+    "Branch",
+    "AnyDesk Address",
     "Category",
     "Priority",
     "Status",
@@ -624,13 +635,15 @@ export async function generateTicketReport(input: unknown) {
   const rows = tickets.map(ticket =>
     [
       ticket.ticketNumber,
-      ticket.title,
+      ticket.description,
       ticket.requesterName,
       ticket.requesterEmployeeId ?? "",
       ticket.requesterEmail ?? "",
       ticket.requesterPhone ?? "",
       ticket.department?.name ?? "",
-      reportCategoryLabels[ticket.category] ?? ticket.category,
+      ticket.branch ?? "",
+      ticket.anydeskAddress ?? "",
+      reportCategoryLabels[ticket.category ?? ""] ?? ticket.category ?? "Uncategorized",
       reportPriorityLabels[ticket.priority] ?? ticket.priority,
       reportStatusLabels[ticket.status] ?? ticket.status,
       ticket.assignedTo?.fullName ?? "Unassigned",

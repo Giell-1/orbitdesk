@@ -9,6 +9,7 @@ import {
   getTicketWorkspaceData,
   updateTicket,
 } from "@/lib/ticket-actions";
+import { TICKET_BRANCHES } from "@/lib/ticket-constants";
 
 type WorkspaceData = Awaited<ReturnType<typeof getTicketWorkspaceData>>;
 type TicketDetail = NonNullable<Awaited<ReturnType<typeof getTicketDetail>>>;
@@ -24,21 +25,21 @@ const categoryLabels: Record<string, string> = {
 };
 
 const statusLabels: Record<string, string> = {
-  OPEN: "Open",
-  ASSIGNED: "Assigned",
+  OPEN: "Pending",
+  ASSIGNED: "In Progress",
   IN_PROGRESS: "In Progress",
   PENDING: "Pending",
-  RESOLVED: "Resolved",
-  CLOSED: "Closed",
+  RESOLVED: "Resolved / Closed",
+  CLOSED: "Resolved / Closed",
 };
 
 const statusClasses: Record<string, string> = {
-  OPEN: "status-open",
-  ASSIGNED: "status-open",
+  OPEN: "status-pending",
+  ASSIGNED: "status-progress",
   IN_PROGRESS: "status-progress",
   PENDING: "status-pending",
   RESOLVED: "status-resolved",
-  CLOSED: "status-closed",
+  CLOSED: "status-resolved",
 };
 
 const priorityClasses: Record<string, string> = {
@@ -66,41 +67,45 @@ const categories = [
 ];
 
 const priorities = ["LOW", "MEDIUM", "HIGH", "URGENT"];
-const statuses = [
-  "OPEN",
-  "ASSIGNED",
-  "IN_PROGRESS",
-  "PENDING",
-  "RESOLVED",
-  "CLOSED",
-];
+const statusOptions = [
+  { value: "PENDING", label: "Pending" },
+  { value: "IN_PROGRESS", label: "In Progress" },
+  { value: "RESOLVED", label: "Resolved / Closed" },
+] as const;
 
 type CreateDraft = {
   requesterName: string;
-  requesterEmployeeId: string;
   requesterEmail: string;
   requesterPhone: string;
   departmentId: string;
-  title: string;
+  branch: string;
+  anydeskAddress: string;
   description: string;
-  category: string;
-  priority: string;
 };
 
 const emptyDraft: CreateDraft = {
   requesterName: "",
-  requesterEmployeeId: "",
   requesterEmail: "",
   requesterPhone: "",
   departmentId: "",
-  title: "",
+  branch: "",
+  anydeskAddress: "",
   description: "",
-  category: "HARDWARE",
-  priority: "MEDIUM",
 };
 
 function formatDate(value: Date | string | null | undefined) {
   return value ? new Date(value).toLocaleString() : "—";
+}
+
+function ticketSummary(
+  title: string | null,
+  description: string,
+  maxLength = 72
+) {
+  const text = title?.trim() || description.trim();
+  return text.length > maxLength
+    ? `${text.slice(0, maxLength).trimEnd()}…`
+    : text;
 }
 
 export default function HelpdeskDashboard({
@@ -113,6 +118,7 @@ export default function HelpdeskDashboard({
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ACTIVE");
   const [priorityFilter, setPriorityFilter] = useState("ALL");
+  const [assigneeFilter, setAssigneeFilter] = useState("ALL");
 
   const [feedback, setFeedback] = useState<{
     type: "error" | "success";
@@ -134,8 +140,9 @@ export default function HelpdeskDashboard({
     type: "error" | "success";
     message: string;
   } | null>(null);
-  const [detailStatus, setDetailStatus] = useState("OPEN");
+  const [detailStatus, setDetailStatus] = useState("PENDING");
   const [detailPriority, setDetailPriority] = useState("MEDIUM");
+  const [detailCategory, setDetailCategory] = useState("");
   const [detailAssignee, setDetailAssignee] = useState("");
   const [savingDetail, setSavingDetail] = useState(false);
 
@@ -194,24 +201,38 @@ export default function HelpdeskDashboard({
     return (data?.tickets ?? []).filter(ticket => {
       const matchesQuery =
         !query ||
-        `${ticket.ticketNumber} ${ticket.title} ${ticket.requesterName} ${
-          ticket.requesterEmployeeId ?? ""
-        } ${ticket.requesterEmail ?? ""} ${ticket.assignedTo?.fullName ?? ""}`
+        `${ticket.ticketNumber} ${ticket.title ?? ""} ${
+          ticket.description
+        } ${ticket.requesterName} ${ticket.branch ?? ""} ${
+          ticket.requesterEmail ?? ""
+        } ${ticket.assignedTo?.fullName ?? ""}`
           .toLowerCase()
           .includes(query);
 
+      const isDone =
+        ticket.status === "RESOLVED" || ticket.status === "CLOSED";
       const matchesStatus =
         statusFilter === "ALL" ||
         (statusFilter === "ACTIVE"
-          ? !["RESOLVED", "CLOSED"].includes(ticket.status)
-          : ticket.status === statusFilter);
+          ? !isDone
+          : statusFilter === "RESOLVED"
+            ? isDone
+            : ticket.status === statusFilter);
 
       const matchesPriority =
         priorityFilter === "ALL" || ticket.priority === priorityFilter;
 
-      return matchesQuery && matchesStatus && matchesPriority;
+      const matchesAssignee =
+        assigneeFilter === "ALL" ||
+        (assigneeFilter === "UNASSIGNED"
+          ? !ticket.assignedTo
+          : ticket.assignedTo?.id === assigneeFilter);
+
+      return (
+        matchesQuery && matchesStatus && matchesPriority && matchesAssignee
+      );
     });
-  }, [data, search, statusFilter, priorityFilter]);
+  }, [data, search, statusFilter, priorityFilter, assigneeFilter]);
 
   function updateDraft<K extends keyof CreateDraft>(key: K, value: CreateDraft[K]) {
     setDraft(current => ({ ...current, [key]: value }));
@@ -228,10 +249,7 @@ export default function HelpdeskDashboard({
     try {
       const result = await createTicket({
         ...draft,
-        requesterEmployeeId: draft.requesterEmployeeId || undefined,
-        requesterEmail: draft.requesterEmail || undefined,
-        requesterPhone: draft.requesterPhone || undefined,
-        departmentId: draft.departmentId || undefined,
+        anydeskAddress: draft.anydeskAddress || undefined,
       });
 
       if (!result.success) {
@@ -280,6 +298,7 @@ export default function HelpdeskDashboard({
       setDetail(record);
       setDetailStatus(record.status);
       setDetailPriority(record.priority);
+      setDetailCategory(record.category ?? "");
       setDetailAssignee(record.assignedTo?.id ?? "");
     } catch {
       setFeedback({
@@ -307,6 +326,7 @@ export default function HelpdeskDashboard({
       setDetail(record);
       setDetailStatus(record.status);
       setDetailPriority(record.priority);
+      setDetailCategory(record.category ?? "");
       setDetailAssignee(record.assignedTo?.id ?? "");
     }
   }
@@ -322,6 +342,7 @@ export default function HelpdeskDashboard({
         ticketId: detail.id,
         status: detailStatus,
         priority: detailPriority,
+        category: detailCategory || null,
         assignedToId: detailAssignee || null,
       });
 
@@ -330,8 +351,12 @@ export default function HelpdeskDashboard({
         return;
       }
 
-      setDetailFeedback({ type: "success", message: result.message });
-      await reloadDetail(detail.id);
+      // Close the popup on a successful save; surface the result on the page.
+      setFeedback({ type: "success", message: result.message });
+      setDetailOpen(false);
+      setDetail(null);
+      setDetailFeedback(null);
+      setComment("");
       await refresh(false);
     } catch {
       setDetailFeedback({
@@ -504,7 +529,7 @@ export default function HelpdeskDashboard({
           <div className="glass-card stat-card">
             <div className="stat-label">Active Queue</div>
             <div className="stat-value warning">{stats.active}</div>
-            <div className="stat-foot">Open, assigned or in progress</div>
+            <div className="stat-foot">Pending or in progress</div>
           </div>
 
           <div className="glass-card stat-card">
@@ -537,7 +562,7 @@ export default function HelpdeskDashboard({
           <input
             className="user-search"
             aria-label="Search tickets"
-            placeholder="Search ticket number, requester, title or assignee..."
+            placeholder="Search ticket number, requester, issue, branch or assignee..."
             value={search}
             onChange={event => setSearch(event.target.value)}
           />
@@ -550,9 +575,9 @@ export default function HelpdeskDashboard({
           >
             <option value="ACTIVE">Active tickets</option>
             <option value="ALL">All statuses</option>
-            {statuses.map(status => (
-              <option key={status} value={status}>
-                {statusLabels[status]}
+            {statusOptions.map(option => (
+              <option key={option.value} value={option.value}>
+                {option.label}
               </option>
             ))}
           </select>
@@ -567,6 +592,22 @@ export default function HelpdeskDashboard({
             {priorities.map(priority => (
               <option key={priority} value={priority}>
                 {priorityLabels[priority]}
+              </option>
+            ))}
+          </select>
+
+          <select
+            className="user-filter"
+            aria-label="Filter by assignee"
+            value={assigneeFilter}
+            onChange={event => setAssigneeFilter(event.target.value)}
+          >
+            <option value="ALL">All assignees</option>
+            <option value="UNASSIGNED">Unassigned</option>
+            {(data?.technicians ?? []).map(technician => (
+              <option key={technician.id} value={technician.id}>
+                {technician.fullName} (
+                {technician._count.assignedTickets} active)
               </option>
             ))}
           </select>
@@ -606,7 +647,9 @@ export default function HelpdeskDashboard({
                     onClick={() => void openTicket(ticket.id)}
                   >
                     <td>
-                      <div className="ticket-title">{ticket.title}</div>
+                      <div className="ticket-title">
+                        {ticketSummary(ticket.title, ticket.description)}
+                      </div>
                       <div className="ticket-id">
                         {ticket.ticketNumber} ·{" "}
                         {ticket._count.comments} comment
@@ -616,12 +659,14 @@ export default function HelpdeskDashboard({
                     <td>
                       <span className="hd-requester">
                         {ticket.requesterName}
-                        {ticket.requesterEmployeeId && (
-                          <small>{ticket.requesterEmployeeId}</small>
-                        )}
+                        {ticket.branch && <small>{ticket.branch}</small>}
                       </span>
                     </td>
-                    <td>{categoryLabels[ticket.category] ?? ticket.category}</td>
+                    <td>
+                      {ticket.category
+                        ? (categoryLabels[ticket.category] ?? ticket.category)
+                        : "Uncategorized"}
+                    </td>
                     <td>
                       <span
                         className={`priority ${
@@ -868,23 +913,11 @@ export default function HelpdeskDashboard({
                 </div>
 
                 <div className="um-field">
-                  <label htmlFor="hd-employee-id">Employee ID</label>
-                  <input
-                    id="hd-employee-id"
-                    maxLength={50}
-                    placeholder="Company employee ID"
-                    value={draft.requesterEmployeeId}
-                    onChange={event =>
-                      updateDraft("requesterEmployeeId", event.target.value)
-                    }
-                  />
-                </div>
-
-                <div className="um-field">
-                  <label htmlFor="hd-email">Email</label>
+                  <label htmlFor="hd-email">Email *</label>
                   <input
                     id="hd-email"
                     type="email"
+                    required
                     maxLength={190}
                     placeholder="employee@company.com"
                     value={draft.requesterEmail}
@@ -895,9 +928,11 @@ export default function HelpdeskDashboard({
                 </div>
 
                 <div className="um-field">
-                  <label htmlFor="hd-phone">Phone</label>
+                  <label htmlFor="hd-phone">Phone *</label>
                   <input
                     id="hd-phone"
+                    required
+                    minLength={5}
                     maxLength={40}
                     placeholder="Contact number"
                     value={draft.requesterPhone}
@@ -908,15 +943,16 @@ export default function HelpdeskDashboard({
                 </div>
 
                 <div className="um-field">
-                  <label htmlFor="hd-department">Department</label>
+                  <label htmlFor="hd-department">Department *</label>
                   <select
                     id="hd-department"
+                    required
                     value={draft.departmentId}
                     onChange={event =>
                       updateDraft("departmentId", event.target.value)
                     }
                   >
-                    <option value="">No department</option>
+                    <option value="">Select a department</option>
                     {(data?.departments ?? []).map(department => (
                       <option key={department.id} value={department.id}>
                         {department.name}
@@ -926,49 +962,32 @@ export default function HelpdeskDashboard({
                 </div>
 
                 <div className="um-field">
-                  <label htmlFor="hd-category">Category *</label>
+                  <label htmlFor="hd-branch">Branch *</label>
                   <select
-                    id="hd-category"
-                    value={draft.category}
-                    onChange={event =>
-                      updateDraft("category", event.target.value)
-                    }
+                    id="hd-branch"
+                    required
+                    value={draft.branch}
+                    onChange={event => updateDraft("branch", event.target.value)}
                   >
-                    {categories.map(category => (
-                      <option key={category} value={category}>
-                        {categoryLabels[category]}
+                    <option value="">Select a branch</option>
+                    {TICKET_BRANCHES.map(branch => (
+                      <option key={branch} value={branch}>
+                        {branch}
                       </option>
                     ))}
                   </select>
                 </div>
 
                 <div className="um-field">
-                  <label htmlFor="hd-priority">Priority *</label>
-                  <select
-                    id="hd-priority"
-                    value={draft.priority}
-                    onChange={event =>
-                      updateDraft("priority", event.target.value)
-                    }
-                  >
-                    {priorities.map(priority => (
-                      <option key={priority} value={priority}>
-                        {priorityLabels[priority]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="um-field um-field-wide">
-                  <label htmlFor="hd-title">Issue Title *</label>
+                  <label htmlFor="hd-anydesk">AnyDesk Address</label>
                   <input
-                    id="hd-title"
-                    required
-                    minLength={3}
-                    maxLength={150}
-                    placeholder="Brief summary of the issue"
-                    value={draft.title}
-                    onChange={event => updateDraft("title", event.target.value)}
+                    id="hd-anydesk"
+                    maxLength={120}
+                    placeholder="Optional, for remote support"
+                    value={draft.anydeskAddress}
+                    onChange={event =>
+                      updateDraft("anydeskAddress", event.target.value)
+                    }
                   />
                 </div>
 
@@ -1033,10 +1052,14 @@ export default function HelpdeskDashboard({
                 <div className="um-dialog-header">
                   <div>
                     <span className="eyebrow">{detail.ticketNumber}</span>
-                    <h2 id="hd-detail-title">{detail.title}</h2>
+                    <h2 id="hd-detail-title">
+                      {ticketSummary(detail.title, detail.description, 110)}
+                    </h2>
                     <p>
-                      {categoryLabels[detail.category] ?? detail.category} ·
-                      Opened {formatDate(detail.createdAt)}
+                      {detail.category
+                        ? (categoryLabels[detail.category] ?? detail.category)
+                        : "Uncategorized"}{" "}
+                      · Opened {formatDate(detail.createdAt)}
                     </p>
                   </div>
                   <button
@@ -1069,8 +1092,8 @@ export default function HelpdeskDashboard({
                     <strong>{detail.requesterName}</strong>
                   </div>
                   <div>
-                    <span>Employee ID</span>
-                    <strong>{detail.requesterEmployeeId ?? "—"}</strong>
+                    <span>Branch</span>
+                    <strong>{detail.branch ?? "—"}</strong>
                   </div>
                   <div>
                     <span>Email</span>
@@ -1083,6 +1106,10 @@ export default function HelpdeskDashboard({
                   <div>
                     <span>Department</span>
                     <strong>{detail.department?.name ?? "—"}</strong>
+                  </div>
+                  <div>
+                    <span>AnyDesk Address</span>
+                    <strong>{detail.anydeskAddress ?? "—"}</strong>
                   </div>
                   <div>
                     <span>Status</span>
@@ -1119,9 +1146,32 @@ export default function HelpdeskDashboard({
                       value={detailStatus}
                       onChange={event => setDetailStatus(event.target.value)}
                     >
-                      {statuses.map(status => (
-                        <option key={status} value={status}>
-                          {statusLabels[status]}
+                      {!statusOptions.some(
+                        option => option.value === detailStatus
+                      ) && (
+                        <option value={detailStatus}>
+                          {statusLabels[detailStatus] ?? detailStatus}
+                        </option>
+                      )}
+                      {statusOptions.map(option => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="um-field">
+                    <label htmlFor="hd-detail-category">Category</label>
+                    <select
+                      id="hd-detail-category"
+                      value={detailCategory}
+                      onChange={event => setDetailCategory(event.target.value)}
+                    >
+                      <option value="">Uncategorized</option>
+                      {categories.map(category => (
+                        <option key={category} value={category}>
+                          {categoryLabels[category]}
                         </option>
                       ))}
                     </select>
@@ -1155,7 +1205,8 @@ export default function HelpdeskDashboard({
                           {technician.fullName}
                           {technician.helpdeskRole === "MANAGER"
                             ? " (Manager)"
-                            : ""}
+                            : ""}{" "}
+                          — {technician._count.assignedTickets} active
                         </option>
                       ))}
                     </select>
