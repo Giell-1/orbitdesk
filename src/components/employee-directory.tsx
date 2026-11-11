@@ -64,14 +64,6 @@ const emptyForm: EmployeeForm = {
   departmentId: "",
 };
 
-function dateLabel(value: Date) {
-  return new Intl.DateTimeFormat("en-PH", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(value));
-}
-
 export default function EmployeeDirectory({
   employees,
   departments,
@@ -892,7 +884,7 @@ export default function EmployeeDirectory({
                   <small>{selectedAccount?.email}</small>
                 </div>
                 <p className="employee-directory-note">
-                  Linking does not change the account's role or approval status.
+                  Linking does not change the account&apos;s role or approval status.
                 </p>
                 <div className="inventory-modal-actions">
                   <button

@@ -7,6 +7,7 @@ import AuthLoadingOverlay from "@/components/auth-loading-overlay";
 export default function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
 
   return (
     <>
@@ -44,6 +45,8 @@ export default function LoginForm() {
               placeholder="Enter your password"
               required
               disabled={loading}
+              onKeyUp={(event) => setCapsLock(event.getModifierState("CapsLock"))}
+              onKeyDown={(event) => setCapsLock(event.getModifierState("CapsLock"))}
             />
             <button
               type="button"
@@ -55,6 +58,9 @@ export default function LoginForm() {
               {showPassword ? "HIDE" : "SHOW"}
             </button>
           </div>
+          {capsLock && (
+            <small className="auth-caps-hint">Caps Lock is on.</small>
+          )}
         </div>
 
         <button className="auth-submit auth-submit-v2" type="submit" disabled={loading}>

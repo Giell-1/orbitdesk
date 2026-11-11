@@ -66,7 +66,10 @@ export default function UserManagement() {
   }, []);
 
   useEffect(() => {
-    void refreshUsers();
+    const run = async () => {
+      await refreshUsers();
+    };
+    void run();
 
     const timer = window.setInterval(() => {
       void refreshUsers(false);

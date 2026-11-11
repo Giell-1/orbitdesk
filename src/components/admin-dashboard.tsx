@@ -6,6 +6,9 @@ import UserManagement from "./user-management";
 import EmployeeDirectoryDashboard from "./employee-directory-dashboard";
 import AssetInventoryDashboard from "./asset-inventory-dashboard";
 import HelpdeskDashboard from "./helpdesk-dashboard";
+import MaintenanceDashboard from "./maintenance-dashboard";
+import ReportsDashboard from "./reports-dashboard";
+import AuditHistoryDashboard from "./audit-history-dashboard";
 
 type AssetStats = {
   total: number;
@@ -22,6 +25,10 @@ type HelpdeskStats = {
   total: number;
   active: number;
   urgent: number;
+};
+
+type MaintenanceStats = {
+  active: number;
 };
 
 type RecentTicket = {
@@ -77,11 +84,13 @@ const ticketPriorityClasses: Record<string, string> = {
 };
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 
 const navigation = [
   { label: "Dashboard", icon: "◫" },
   { label: "Helpdesk Tickets", icon: "▤", badge: "8" },
   { label: "Asset Inventory", icon: "◈" },
+  { label: "Assignments & Transfers", icon: "⇄" },
   { label: "Maintenance", icon: "⚙" },
   { label: "Employees", icon: "♙" },
   { label: "User Management", icon: "♙", badge: "ADMIN" },
@@ -163,18 +172,25 @@ export default function AdminDashboard({
   adminName,
   assetStats,
   helpdeskStats,
+  maintenanceStats,
   recentTickets,
 }: {
   adminName: string;
   assetStats: AssetStats;
   helpdeskStats: HelpdeskStats;
+  maintenanceStats: MaintenanceStats;
   recentTickets: RecentTicket[];
 }) {
   const [activePage, setActivePage] = useState("Dashboard");
   const [sidebarHidden, setSidebarHidden] = useState(false);
   const [dragStartX, setDragStartX] = useState<number | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const router = useRouter();
+  const [theme, setTheme] = useState<"dark" | "light">(() => {
+    if (typeof window === "undefined") return "dark";
+    const savedTheme = window.localStorage.getItem("orbitdesk-theme");
+    return savedTheme === "dark" || savedTheme === "light" ? savedTheme : "dark";
+  });
 
   const assetPercent = (value: number) =>
     assetStats.total === 0
@@ -185,17 +201,6 @@ export default function AdminDashboard({
     assetStats.total === 0
       ? "0.0"
       : ((value / assetStats.total) * 100).toFixed(1);
-  useEffect(() => {
-    const savedTheme = window.localStorage.getItem("orbitdesk-theme");
-
-    if (
-      savedTheme === "dark" ||
-      savedTheme === "light"
-    ) {
-      setTheme(savedTheme);
-    }
-  }, []);
-
   useEffect(() => {
     window.localStorage.setItem("orbitdesk-theme", theme);
   }, [theme]);
@@ -340,29 +345,42 @@ export default function AdminDashboard({
 
           <div className="nav-section">WORKSPACE</div>
           <nav className="nav-list" aria-label="Main navigation">
-            {navigation.map((item) => (
-              <button
-                key={item.label}
-                title={item.label}
-                className={`nav-item ${activePage === item.label ? "active" : ""}`}
-                onClick={() => {
-                  setActivePage(item.label);
-                  setMobileOpen(false);
-                }}
-              >
-                <span style={{ width: 19, textAlign: "center", fontSize: 17 }}>{item.icon}</span>
-                <span className="nav-label">{item.label}</span>
-                {(item.label === "Helpdesk Tickets"
-                  ? helpdeskStats.active > 0
-                  : Boolean(item.badge)) && (
-                  <span className="nav-badge">
-                    {item.label === "Helpdesk Tickets"
-                      ? helpdeskStats.active
-                      : item.badge}
-                  </span>
-                )}
-              </button>
-            ))}
+            {navigation.map((item) => {
+              const liveBadge =
+                item.label === "Helpdesk Tickets"
+                  ? helpdeskStats.active
+                  : item.label === "Maintenance"
+                    ? maintenanceStats.active
+                    : null;
+              const badge =
+                liveBadge !== null
+                  ? liveBadge > 0
+                    ? liveBadge
+                    : null
+                  : item.badge ?? null;
+
+              return (
+                <button
+                  key={item.label}
+                  title={item.label}
+                  className={`nav-item ${activePage === item.label ? "active" : ""}`}
+                  onClick={() => {
+                    if (item.label === "Assignments & Transfers") {
+                      router.push("/assignments");
+                      return;
+                    }
+                    setActivePage(item.label);
+                    setMobileOpen(false);
+                  }}
+                >
+                  <span style={{ width: 19, textAlign: "center", fontSize: 17 }}>{item.icon}</span>
+                  <span className="nav-label">{item.label}</span>
+                  {badge !== null && (
+                    <span className="nav-badge">{badge}</span>
+                  )}
+                </button>
+              );
+            })}
           </nav>
 
           <div className="sidebar-spacer" />
@@ -455,6 +473,12 @@ export default function AdminDashboard({
               <AssetInventoryDashboard />
             ) : activePage === "Employees" ? (
               <EmployeeDirectoryDashboard />
+            ) : activePage === "Maintenance" ? (
+              <MaintenanceDashboard />
+            ) : activePage === "Reports & Analytics" ? (
+              <ReportsDashboard />
+            ) : activePage === "Audit History" ? (
+              <AuditHistoryDashboard />
             ) : activePage === "Dashboard" ? (
               <>
                 <div className="page-heading-row">

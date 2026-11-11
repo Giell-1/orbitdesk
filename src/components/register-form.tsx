@@ -1,13 +1,32 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { registerAction } from "@/lib/auth-actions";
 import AuthLoadingOverlay from "@/components/auth-loading-overlay";
+
+function passwordStrength(password: string) {
+  let score = 0;
+  if (password.length >= 12) score += 1;
+  if (/[A-Z]/.test(password)) score += 1;
+  if (/[a-z]/.test(password)) score += 1;
+  if (/[0-9]/.test(password)) score += 1;
+  if (/[^A-Za-z0-9]/.test(password)) score += 1;
+  return score;
+}
+
+const strengthLabels = ["Too short", "Weak", "Fair", "Good", "Strong", "Excellent"];
 
 export default function RegisterForm() {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  const strength = useMemo(() => passwordStrength(password), [password]);
+  const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword;
+  const passwordsMismatch = confirmPassword.length > 0 && password !== confirmPassword;
+  const canSubmit = password.length >= 12 && passwordsMatch;
 
   return (
     <>
@@ -65,6 +84,8 @@ export default function RegisterForm() {
               maxLength={72}
               required
               disabled={loading}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
             />
             <button
               type="button"
@@ -75,6 +96,12 @@ export default function RegisterForm() {
             >
               {showPassword ? "HIDE" : "SHOW"}
             </button>
+          </div>
+          <div className="auth-password-strength" aria-live="polite">
+            <div className="auth-strength-bar">
+              <span style={{ width: `${(strength / 5) * 100}%` }} />
+            </div>
+            <small>{password.length === 0 ? "Use 12+ characters" : strengthLabels[strength]}</small>
           </div>
         </div>
 
@@ -92,6 +119,8 @@ export default function RegisterForm() {
               maxLength={72}
               required
               disabled={loading}
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
             />
             <button
               type="button"
@@ -103,6 +132,12 @@ export default function RegisterForm() {
               {showConfirmPassword ? "HIDE" : "SHOW"}
             </button>
           </div>
+          {passwordsMismatch && (
+            <small className="auth-match-hint auth-match-error">Passwords do not match.</small>
+          )}
+          {passwordsMatch && (
+            <small className="auth-match-hint auth-match-success">Passwords match.</small>
+          )}
         </div>
 
         <div className="auth-password-rule">
@@ -110,7 +145,11 @@ export default function RegisterForm() {
           Your password must contain at least 12 characters.
         </div>
 
-        <button className="auth-submit auth-submit-v2" type="submit" disabled={loading}>
+        <button
+          className="auth-submit auth-submit-v2"
+          type="submit"
+          disabled={loading || !canSubmit}
+        >
           <span>{loading ? "Submitting request..." : "Submit registration"}</span>
           <span className="auth-submit-arrow">{loading ? "◌" : "→"}</span>
         </button>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import PresenceHeartbeat from "@/components/presence-heartbeat";
+import PerformanceGuard from "@/components/performance-guard";
 import TicketTabNotifications from "@/components/ticket-tab-notifications";
 
 const geistSans = Geist({
@@ -25,7 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col"><PresenceHeartbeat />
+      <body className="min-h-full flex flex-col"><PerformanceGuard /><PresenceHeartbeat />
         <TicketTabNotifications />
         {children}</body>
     </html>

@@ -36,7 +36,10 @@ export default function EmployeeDirectoryDashboard() {
   }, []);
 
   useEffect(() => {
-    void loadDirectory();
+    const run = async () => {
+      await loadDirectory();
+    };
+    void run();
   }, [loadDirectory]);
 
   if (loading && !data) {

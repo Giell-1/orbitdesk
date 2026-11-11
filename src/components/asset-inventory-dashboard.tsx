@@ -1,60 +1,91 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import AssetRegisterDialog from "@/components/asset-register-dialog";
-import AssetEditDialog from "@/components/asset-edit-dialog";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import type { AssetInventoryFilters } from "@/lib/asset-inventory";
 import {
-  createAssetCategoryDashboardAction,
-  getAssetInventoryDashboardData,
-} from "@/lib/asset-actions";
+  ASSET_ATTENTION_FILTERS,
+  ASSET_BRANCHES,
+  ASSET_CONDITIONS,
+  ASSET_SORTS,
+  ASSET_STATUSES,
+  prettyAssetValue,
+  type AssetAttentionFilter,
+  type AssetSort,
+} from "@/lib/asset-constants";
+import { getAssetInventoryDashboardData } from "@/lib/asset-actions";
+import AssetRegisterDialog from "@/components/asset-register-dialog";
+import AssetCategoryManager from "@/components/asset-category-manager";
+import AssetImportDialog from "@/components/asset-import-dialog";
+import AssetExportButton from "@/components/asset-export-button";
+import AssetInventoryTable from "@/components/asset-inventory-table";
 
 type InventoryData = Awaited<ReturnType<typeof getAssetInventoryDashboardData>>;
 
-type CategoryFeedback = {
-  type: "success" | "error";
-  message: string;
+const initialFilters: AssetInventoryFilters = {
+  q: "",
+  status: "ALL",
+  condition: "ALL",
+  categoryId: "ALL",
+  branch: "ALL",
+  departmentId: "ALL",
+  warranty: "ALL",
+  attention: "ALL",
+  archived: "ACTIVE",
+  sort: "updated-desc",
+  page: 1,
 };
 
-const assetStatuses = [
-  "AVAILABLE",
-  "ASSIGNED",
-  "UNDER_MAINTENANCE",
-  "DEFECTIVE",
-  "RETIRED",
-  "DISPOSED",
-] as const;
+const sortLabels: Record<AssetSort, string> = {
+  "updated-desc": "Recently updated",
+  "updated-asc": "Oldest updated",
+  "tag-asc": "Asset tag A–Z",
+  "tag-desc": "Asset tag Z–A",
+  "name-asc": "Asset name A–Z",
+  "name-desc": "Asset name Z–A",
+  "purchase-desc": "Newest purchase",
+  "purchase-asc": "Oldest purchase",
+  "warranty-asc": "Warranty ending soonest",
+  "warranty-desc": "Warranty ending latest",
+};
 
-function pretty(value: string) {
-  return value.replaceAll("_", " ");
-}
+const attentionLabels: Record<AssetAttentionFilter, string> = {
+  INCOMPLETE: "Incomplete records",
+  WARRANTY_EXPIRING: "Warranty expiring",
+  WARRANTY_EXPIRED: "Warranty expired",
+  INACTIVE_CUSTODIAN: "Inactive custodian",
+  UNASSIGNED_DEFECTIVE: "Defective, unassigned",
+  STATUS_MISMATCH: "Status mismatch",
+  MAINTENANCE_WITHOUT_RECORD: "Maintenance without record",
+};
 
-function dateLabel(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("en-PH", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(date);
+function attentionCount(data: InventoryData, key: AssetAttentionFilter) {
+  switch (key) {
+    case "INCOMPLETE": return data.attention.incomplete;
+    case "WARRANTY_EXPIRING": return data.attention.warrantyExpiring;
+    case "WARRANTY_EXPIRED": return data.attention.warrantyExpired;
+    case "INACTIVE_CUSTODIAN": return data.attention.inactiveCustodian;
+    case "UNASSIGNED_DEFECTIVE": return data.attention.unassignedDefective;
+    case "STATUS_MISMATCH": return data.attention.statusMismatch;
+    case "MAINTENANCE_WITHOUT_RECORD": return data.attention.maintenanceWithoutRecord;
+  }
 }
 
 export default function AssetInventoryDashboard() {
   const [data, setData] = useState<InventoryData | null>(null);
+  const [filters, setFilters] = useState<AssetInventoryFilters>(initialFilters);
+  const [searchDraft, setSearchDraft] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
-  const [branchFilter, setBranchFilter] = useState("ALL");
-  const [categoryFeedback, setCategoryFeedback] = useState<CategoryFeedback | null>(null);
-  const [categorySaving, setCategorySaving] = useState(false);
 
-  const loadInventory = useCallback(async () => {
+  const loadInventory = useCallback(async (nextFilters: AssetInventoryFilters) => {
     setLoading(true);
     setError("");
-
     try {
-      const result = await getAssetInventoryDashboardData();
+      const result = await getAssetInventoryDashboardData(nextFilters);
       setData(result);
+      if (result.page !== nextFilters.page) {
+        setFilters(current => ({ ...current, page: result.page }));
+      }
     } catch (cause) {
       console.error("Embedded asset inventory load failed:", cause);
       setError("Unable to load Asset Inventory. Please try again.");
@@ -64,60 +95,30 @@ export default function AssetInventoryDashboard() {
   }, []);
 
   useEffect(() => {
-    void loadInventory();
-  }, [loadInventory]);
+    const run = async () => {
+      await loadInventory(filters);
+    };
+    void run();
+  }, [filters, loadInventory]);
 
-  const branches = useMemo(() => {
-    if (!data) return [];
-    return [...new Set(data.assets.map(asset => asset.branch).filter((value): value is string => Boolean(value)))].sort();
-  }, [data]);
+  function updateFilter<K extends keyof AssetInventoryFilters>(
+    key: K,
+    value: AssetInventoryFilters[K]
+  ) {
+    setFilters(current => ({ ...current, [key]: value, page: 1 }));
+  }
 
-  const filteredAssets = useMemo(() => {
-    if (!data) return [];
-    const query = search.trim().toLowerCase();
-
-    return data.assets.filter(asset => {
-      const matchesSearch = !query || [
-        asset.assetTag,
-        asset.name,
-        asset.categoryName,
-        asset.brand ?? "",
-        asset.model ?? "",
-        asset.serialNumber ?? "",
-        asset.custodianName,
-      ].some(value => value.toLowerCase().includes(query));
-      const matchesStatus = statusFilter === "ALL" || asset.status === statusFilter;
-      const matchesBranch = branchFilter === "ALL" || asset.branch === branchFilter;
-      return matchesSearch && matchesStatus && matchesBranch;
-    });
-  }, [data, search, statusFilter, branchFilter]);
-
-  async function createCategory(event: FormEvent<HTMLFormElement>) {
+  function applySearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (categorySaving) return;
+    updateFilter("q", searchDraft.trim());
+  }
 
-    const form = event.currentTarget;
-    if (!form.reportValidity()) return;
+  function goToPage(page: number) {
+    setFilters(current => ({ ...current, page }));
+  }
 
-    setCategorySaving(true);
-    setCategoryFeedback(null);
-
-    try {
-      const result = await createAssetCategoryDashboardAction(new FormData(form));
-      if (!result.success) {
-        setCategoryFeedback({ type: "error", message: result.message });
-        return;
-      }
-
-      form.reset();
-      setCategoryFeedback({ type: "success", message: result.message });
-      await loadInventory();
-    } catch (cause) {
-      console.error("Dashboard asset category creation failed:", cause);
-      setCategoryFeedback({ type: "error", message: "The category could not be created. Please try again." });
-    } finally {
-      setCategorySaving(false);
-    }
+  function refresh() {
+    void loadInventory(filters);
   }
 
   if (loading && !data) {
@@ -136,7 +137,7 @@ export default function AssetInventoryDashboard() {
         <span>!</span>
         <h3>Unable to load assets</h3>
         <p>{error}</p>
-        <button type="button" className="inventory-primary-button" onClick={() => void loadInventory()}>
+        <button type="button" className="inventory-primary-button" onClick={refresh}>
           Try Again
         </button>
       </div>
@@ -145,27 +146,39 @@ export default function AssetInventoryDashboard() {
 
   if (!data) return null;
 
+  const from = data.filteredTotal === 0 ? 0 : (data.page - 1) * data.pageSize + 1;
+  const to = Math.min(data.page * data.pageSize, data.filteredTotal);
+  const needsAttention =
+    data.attention.incomplete +
+    data.attention.inactiveCustodian +
+    data.attention.statusMismatch +
+    data.attention.maintenanceWithoutRecord;
+  const managerRefresh = () => void loadInventory(filters);
+
   return (
     <section className="embedded-asset-inventory" aria-label="Asset Inventory">
       <div className="inventory-heading embedded-inventory-heading">
         <div>
           <div className="inventory-eyebrow">ORBITDESK / OPERATIONS / ASSETS</div>
           <h1>Asset <span>Inventory</span></h1>
-          <p>Register, monitor, and manage organizational equipment from your command center.</p>
+          <p>Search, reconcile, value, and manage organizational equipment from your command center.</p>
         </div>
         <div className="embedded-inventory-heading-actions">
+          <AssetExportButton filters={filters} />
+          <AssetImportDialog onImported={managerRefresh} />
           <button
             type="button"
             className="inventory-secondary-button"
-            onClick={() => void loadInventory()}
+            onClick={refresh}
             disabled={loading}
           >
             {loading ? "Refreshing…" : "↻ Refresh"}
           </button>
           <AssetRegisterDialog
-            categories={data.categories}
-            employees={data.employees}
-            onSuccess={() => void loadInventory()}
+            categories={data.options.categories.filter(category => category.isActive)}
+            departments={data.options.departments}
+            employees={data.options.employees}
+            onSuccess={managerRefresh}
           />
         </div>
       </div>
@@ -175,184 +188,233 @@ export default function AssetInventoryDashboard() {
       <section className="inventory-stats embedded-inventory-stats">
         <article className="inventory-stat">
           <span className="inventory-stat-icon">▦</span>
-          <small>Total Assets</small>
-          <strong>{data.total.toLocaleString("en-PH")}</strong>
-          <span className="inventory-stat-note">Registered equipment</span>
+          <small>Active Assets</small>
+          <strong>{data.stats.total.toLocaleString("en-PH")}</strong>
+          <span className="inventory-stat-note">{data.stats.archived} archived</span>
         </article>
         <article className="inventory-stat">
           <span className="inventory-stat-icon">✓</span>
           <small>Available</small>
-          <strong>{data.available.toLocaleString("en-PH")}</strong>
+          <strong>{data.stats.available.toLocaleString("en-PH")}</strong>
           <span className="inventory-stat-note">Ready for assignment</span>
         </article>
         <article className="inventory-stat">
           <span className="inventory-stat-icon">↗</span>
           <small>Assigned</small>
-          <strong>{data.assigned.toLocaleString("en-PH")}</strong>
-          <span className="inventory-stat-note">Currently allocated</span>
+          <strong>{data.stats.assigned.toLocaleString("en-PH")}</strong>
+          <span className="inventory-stat-note">With a custodian</span>
         </article>
         <article className="inventory-stat">
           <span className="inventory-stat-icon">⚙</span>
           <small>Maintenance</small>
-          <strong>{data.underMaintenance.toLocaleString("en-PH")}</strong>
-          <span className="inventory-stat-note">Under maintenance</span>
+          <strong>{data.stats.underMaintenance.toLocaleString("en-PH")}</strong>
+          <span className="inventory-stat-note">Active service workflow</span>
         </article>
+        <article className="inventory-stat">
+          <span className="inventory-stat-icon">!</span>
+          <small>Needs Attention</small>
+          <strong>{needsAttention.toLocaleString("en-PH")}</strong>
+          <span className="inventory-stat-note">Integrity checks</span>
+        </article>
+      </section>
+
+      <section className="asset-attention-panel embedded-attention-panel">
+        <div className="inventory-section-heading">
+          <div>
+            <h2>Attention Queue</h2>
+            <p>Click a check to filter the inventory to the records that need work.</p>
+          </div>
+          {filters.attention !== "ALL" && (
+            <button
+              type="button"
+              className="inventory-secondary-button"
+              onClick={() => updateFilter("attention", "ALL")}
+            >
+              Clear queue filter
+            </button>
+          )}
+        </div>
+        <div className="asset-attention-grid">
+          {ASSET_ATTENTION_FILTERS.map(key => (
+            <button
+              key={key}
+              type="button"
+              className={`asset-attention-card ${
+                key === "WARRANTY_EXPIRED" || key === "STATUS_MISMATCH"
+                  ? "is-critical"
+                  : key === "INCOMPLETE" || key === "INACTIVE_CUSTODIAN"
+                    ? "is-warning"
+                    : "is-info"
+              } ${filters.attention === key ? "is-selected" : ""}`}
+              onClick={() => updateFilter("attention", filters.attention === key ? "ALL" : key)}
+            >
+              <span>{attentionLabels[key]}</span>
+              <strong>{attentionCount(data, key)}</strong>
+              <small>{filters.attention === key ? "Filter active" : "Filter queue →"}</small>
+            </button>
+          ))}
+        </div>
       </section>
 
       <section className="inventory-tools embedded-inventory-tools">
         <div className="inventory-section-heading">
           <div>
             <h2>Inventory Controls</h2>
-            <p>Search equipment, filter records, or maintain asset categories.</p>
+            <p>Server-filtered records, category management, CSV import/export, and bulk actions.</p>
           </div>
-          <span className="inventory-record-count">{data.total.toLocaleString("en-PH")} RECORDS</span>
+          <span className="inventory-record-count">{data.stats.total.toLocaleString("en-PH")} ACTIVE RECORDS</span>
         </div>
 
-        <div className="embedded-inventory-filters">
+        <form className="embedded-inventory-filters asset-filter-bar" onSubmit={applySearch}>
           <label className="embedded-inventory-search">
             <span>Search inventory</span>
             <input
               type="search"
-              value={search}
-              onChange={event => setSearch(event.target.value)}
-              placeholder="Asset tag, name, serial, custodian…"
+              value={searchDraft}
+              onChange={event => setSearchDraft(event.target.value)}
+              placeholder="Asset tag, name, serial, custodian, location…"
             />
           </label>
           <label>
-            <span>Asset status</span>
-            <select value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
+            <span>Status</span>
+            <select value={filters.status} onChange={event => updateFilter("status", event.target.value as AssetInventoryFilters["status"])}>
               <option value="ALL">All statuses</option>
-              {assetStatuses.map(status => <option key={status} value={status}>{pretty(status)}</option>)}
+              {ASSET_STATUSES.map(status => <option key={status} value={status}>{prettyAssetValue(status)}</option>)}
+            </select>
+          </label>
+          <label>
+            <span>Category</span>
+            <select value={filters.categoryId} onChange={event => updateFilter("categoryId", event.target.value)}>
+              <option value="ALL">All categories</option>
+              {data.options.categories.map(category => (
+                <option key={category.id} value={category.id}>
+                  {category.name}{category.isActive ? "" : " (inactive)"}
+                </option>
+              ))}
             </select>
           </label>
           <label>
             <span>Branch</span>
-            <select value={branchFilter} onChange={event => setBranchFilter(event.target.value)}>
+            <select value={filters.branch} onChange={event => updateFilter("branch", event.target.value)}>
               <option value="ALL">All branches</option>
-              {branches.map(branch => <option key={branch} value={branch}>{branch}</option>)}
+              {ASSET_BRANCHES.map(branch => <option key={branch} value={branch}>{branch}</option>)}
             </select>
           </label>
-        </div>
-
-        <details className="inventory-form-details embedded-category-details">
-          <summary>+ Add asset category</summary>
-          <form className="inventory-category-form" onSubmit={createCategory}>
-            <label>
-              Category Name *
-              <input name="name" required minLength={2} maxLength={80} placeholder="e.g. Computers and Laptops" />
-            </label>
-            <label>
-              Description
-              <input name="description" maxLength={500} placeholder="Optional description" />
-            </label>
-            <button className="inventory-secondary-button" type="submit" disabled={categorySaving}>
-              {categorySaving ? "Saving…" : "Create Category"}
+          <label>
+            <span>Department</span>
+            <select value={filters.departmentId} onChange={event => updateFilter("departmentId", event.target.value)}>
+              <option value="ALL">All departments</option>
+              {data.options.departments.map(department => <option key={department.id} value={department.id}>{department.name}</option>)}
+            </select>
+          </label>
+          <label>
+            <span>Condition</span>
+            <select value={filters.condition} onChange={event => updateFilter("condition", event.target.value as AssetInventoryFilters["condition"])}>
+              <option value="ALL">All conditions</option>
+              {ASSET_CONDITIONS.map(condition => <option key={condition} value={condition}>{prettyAssetValue(condition)}</option>)}
+            </select>
+          </label>
+          <label>
+            <span>Warranty</span>
+            <select value={filters.warranty} onChange={event => updateFilter("warranty", event.target.value as AssetInventoryFilters["warranty"])}>
+              <option value="ALL">Any warranty</option>
+              <option value="EXPIRING_90">Expiring in 90 days</option>
+              <option value="EXPIRED">Already expired</option>
+            </select>
+          </label>
+          <label>
+            <span>Records</span>
+            <select value={filters.archived} onChange={event => updateFilter("archived", event.target.value as AssetInventoryFilters["archived"])}>
+              <option value="ACTIVE">Active inventory</option>
+              <option value="ARCHIVED">Archived only</option>
+              <option value="ALL">Active + archived</option>
+            </select>
+          </label>
+          <label>
+            <span>Sort</span>
+            <select value={filters.sort} onChange={event => updateFilter("sort", event.target.value as AssetSort)}>
+              {ASSET_SORTS.map(sort => <option key={sort} value={sort}>{sortLabels[sort]}</option>)}
+            </select>
+          </label>
+          <div className="asset-filter-actions">
+            <button type="submit" className="inventory-primary-button" disabled={loading}>Search</button>
+            <button
+              type="button"
+              className="inventory-secondary-button"
+              onClick={() => {
+                setSearchDraft("");
+                setFilters(initialFilters);
+              }}
+            >
+              Reset
             </button>
-          </form>
-          {categoryFeedback && (
-            <p className={categoryFeedback.type === "success" ? "embedded-feedback-success" : "embedded-feedback-error"} role="status">
-              {categoryFeedback.message}
-            </p>
-          )}
-        </details>
+          </div>
+        </form>
+
+        <AssetCategoryManager categories={data.options.categories} onChanged={managerRefresh} />
       </section>
 
       <section className="inventory-table-section embedded-inventory-table-section">
         <div className="inventory-section-heading">
           <div>
             <h2>Registered Equipment</h2>
-            <p>Showing {filteredAssets.length} of {data.total} total records.</p>
+            <p>
+              Showing {from}–{to} of {data.filteredTotal} filtered records.
+              {filters.attention !== "ALL" ? ` Queue: ${attentionLabels[filters.attention]}.` : ""}
+            </p>
           </div>
-          <span className="inventory-record-count">{filteredAssets.length} MATCHES</span>
+          <span className="inventory-record-count">{data.filteredTotal} MATCHES</span>
         </div>
 
-        {filteredAssets.length === 0 ? (
-          <div className="inventory-empty">
-            <span>▦</span>
-            <h3>{data.total === 0 ? "No assets registered" : "No matching assets"}</h3>
-            <p>{data.total === 0 ? "Register your first asset to start building the inventory." : "Try another search term or change the filters."}</p>
-          </div>
-        ) : (
-          <div className="inventory-table-wrap">
-            <table className="inventory-table embedded-inventory-table">
-              <thead>
-                <tr>
-                  <th>Asset</th>
-                  <th>Category</th>
-                  <th>Branch</th>
-                  <th>Condition</th>
-                  <th>Status</th>
-                  <th>Assigned To</th>
-                  <th>Employee Status</th>
-                  <th>Last Updated</th>
-                  <th>Manage</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredAssets.map(asset => {
-                  const employeeStatusLabel = !asset.custodianName
-                    ? "No custodian"
-                    : asset.custodianEmployeeStatus === null
-                      ? "Not linked"
-                      : asset.custodianEmployeeStatus
-                        ? "ACTIVE"
-                        : "INACTIVE";
-                  const employeeStatusClass = !asset.custodianName || asset.custodianEmployeeStatus === null
-                    ? "unavailable"
-                    : asset.custodianEmployeeStatus ? "active" : "inactive";
+        <AssetInventoryTable
+          assets={data.rows}
+          categories={data.options.categories}
+          departments={data.options.departments}
+          canManage
+          onChanged={managerRefresh}
+          emptyTitle={
+            filters.attention !== "ALL"
+              ? attentionLabels[filters.attention]
+              : data.stats.total === 0
+                ? "No assets registered"
+                : "No matching assets"
+          }
+          emptyCopy={
+            data.stats.total === 0
+              ? "Register or import your first asset to start building the inventory."
+              : "Try another search term, clear the attention filter, or change the filters."
+          }
+        />
 
-                  return (
-                    <tr key={asset.id}>
-                      <td>
-                        <strong>{asset.name}</strong>
-                        <small>{asset.assetTag}</small>
-                        {asset.serialNumber && <small>SN: {asset.serialNumber}</small>}
-                      </td>
-                      <td>{asset.categoryName}</td>
-                      <td>{asset.branch || "Not specified"}</td>
-                      <td><span className="inventory-condition">{pretty(asset.condition)}</span></td>
-                      <td><span className={`inventory-status status-${asset.status.toLowerCase()}`}>{pretty(asset.status)}</span></td>
-                      <td>{asset.custodianName || "—"}</td>
-                      <td><span className={`inventory-custodian-status is-${employeeStatusClass}`}>{employeeStatusLabel}</span></td>
-                      <td>{dateLabel(asset.updatedAt)}</td>
-                      <td>
-                        <AssetEditDialog
-                          asset={{
-                            id: asset.id,
-                            assetTag: asset.assetTag,
-                            name: asset.name,
-                            categoryId: asset.categoryId,
-                            brand: asset.brand,
-                            model: asset.model,
-                            branch: asset.branch,
-                            condition: asset.condition,
-                            status: asset.status,
-                            notes: asset.notes,
-                            custodianName: asset.custodianName,
-                            custodianEmployeeStatus: asset.custodianEmployeeStatus,
-                          }}
-                          categories={data.categories}
-                          onSaved={() => void loadInventory()}
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {data.total > data.assets.length && (
-          <p className="embedded-inventory-limit-note">
-            Showing the {data.assets.length} most recently updated assets. Use the dedicated inventory page for the complete record set.
-          </p>
+        {data.pageCount > 1 && (
+          <nav className="asset-pagination" aria-label="Embedded asset pagination">
+            <button
+              type="button"
+              className={data.page <= 1 ? "is-disabled" : ""}
+              onClick={() => goToPage(Math.max(1, data.page - 1))}
+              disabled={data.page <= 1 || loading}
+            >
+              ← Previous
+            </button>
+            <div className="asset-page-numbers">
+              <span>Page {data.page} of {data.pageCount}</span>
+            </div>
+            <button
+              type="button"
+              className={data.page >= data.pageCount ? "is-disabled" : ""}
+              onClick={() => goToPage(Math.min(data.pageCount, data.page + 1))}
+              disabled={data.page >= data.pageCount || loading}
+            >
+              Next →
+            </button>
+          </nav>
         )}
       </section>
 
       <section className="inventory-supporting-info">
-        <div><strong>Asset Categories</strong><span>{data.categories.length} active categories</span></div>
-        <div><strong>Active Employees</strong><span>{data.activeEmployees.toLocaleString("en-PH")} employee profiles</span></div>
-        <div><strong>Inventory Source</strong><span>Live PostgreSQL records</span></div>
+        <div><strong>Asset Categories</strong><span>{data.options.categories.filter(category => category.isActive).length} active categories</span></div>
+        <div><strong>Active Employees</strong><span>{data.options.employees.length.toLocaleString("en-PH")} employee profiles</span></div>
+        <div><strong>Inventory Source</strong><span>Live PostgreSQL records · server-filtered</span></div>
       </section>
     </section>
   );

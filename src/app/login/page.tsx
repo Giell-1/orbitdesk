@@ -68,17 +68,17 @@ async function LoginPageContent({ searchParams }: Props) {
               />
             </div>
 
-            <div className="auth-floating-card auth-floating-card-one">
+            <Link href="/request" className="auth-floating-card auth-floating-card-one">
               <span className="auth-floating-icon">⌘</span>
               <span><strong>HELPDESK</strong><small>Support operations</small></span>
               <i className="auth-floating-status" />
-            </div>
+            </Link>
 
-            <div className="auth-floating-card auth-floating-card-two">
+            <Link href="/assets" className="auth-floating-card auth-floating-card-two">
               <span className="auth-floating-icon">▦</span>
               <span><strong>ASSETS</strong><small>Inventory control</small></span>
               <i className="auth-floating-status" />
-            </div>
+            </Link>
 
             <div className="auth-stage-caption">
               <span /> YOUR DIGITAL WORKSPACE

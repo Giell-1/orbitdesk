@@ -190,8 +190,6 @@ async function AssignmentsContent() {
           <span>Orbit<strong>Desk</strong></span>
         </a>
         <nav className="assignment-top-nav" aria-label="Asset management navigation">
-          <a href="/assets">Asset Inventory</a>
-          <a href="/employees">Employee Directory</a>
           <a href="/assignments" aria-current="page">Assignments &amp; Transfers</a>
         </nav>
         <div className="inventory-topbar-right">
@@ -211,6 +209,9 @@ async function AssignmentsContent() {
           activeEmployees={activeEmployees}
           transfers={transfers}
           returnedAssignments={returnedAssignments}
+          canManageTransfers={
+            user.systemRole === "SUPER_ADMIN" || user.assetRole === "ADMINISTRATOR"
+          }
         />
       </div>
     </main>

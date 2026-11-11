@@ -69,6 +69,7 @@ type Props = {
   activeEmployees: EmployeeOption[];
   transfers: TransferItem[];
   returnedAssignments: ReturnedItem[];
+  canManageTransfers?: boolean;
 };
 
 type ActionResponse =
@@ -110,6 +111,7 @@ export default function AssignmentManagement({
   activeEmployees,
   transfers,
   returnedAssignments,
+  canManageTransfers = true,
 }: Props) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("current");
@@ -237,10 +239,7 @@ export default function AssignmentManagement({
           <h1>Assignments <span>&amp; Transfers</span></h1>
           <p>Manage equipment custody, employee transfers, and returns with a traceable history.</p>
         </div>
-        <div className="assignment-heading-actions">
-          <a href="/assets" className="inventory-secondary-button">Asset Inventory</a>
-          <a href="/employees" className="inventory-secondary-button">Employee Directory</a>
-        </div>
+        <div className="assignment-heading-actions" />
       </div>
 
       <section className="assignment-summary-grid">
@@ -302,7 +301,7 @@ export default function AssignmentManagement({
           {tab === "assign" && (
             <span className="assignment-toolbar-note">Only available assets and active employees can be selected.</span>
           )}
-          {tab === "transfers" && activeAssignments.length > 0 && (
+          {tab === "transfers" && activeAssignments.length > 0 && canManageTransfers && (
             <button type="button" className="inventory-primary-button" onClick={() => openModal({ kind: "transfer" })}>
               + Transfer Asset
             </button>
@@ -332,8 +331,12 @@ export default function AssignmentManagement({
                       <td>{dateLabel(item.assignedAt)}</td>
                       <td>{item.assignedByName}</td>
                       <td><div className="assignment-row-actions">
-                        <button type="button" className="inventory-secondary-button" onClick={() => openModal({ kind: "transfer", assetId: item.asset.id })}>Transfer</button>
-                        <button type="button" className="assignment-replace-button" onClick={() => openModal({ kind: "replace", assetId: item.asset.id })}>Replace</button>
+                        {canManageTransfers && (
+                          <>
+                            <button type="button" className="inventory-secondary-button" onClick={() => openModal({ kind: "transfer", assetId: item.asset.id })}>Transfer</button>
+                            <button type="button" className="assignment-replace-button" onClick={() => openModal({ kind: "replace", assetId: item.asset.id })}>Replace</button>
+                          </>
+                        )}
                         <button type="button" className="assignment-return-button" onClick={() => openModal({ kind: "return", assetId: item.asset.id })}>Return</button>
                       </div></td>
                     </tr>
@@ -544,7 +547,7 @@ export default function AssignmentManagement({
                 </label>
                 <label>Old Unit Status After Replacement *
                   <select name="oldAssetStatus" required defaultValue="">
-                    <option value="" disabled>Select the old unit's next status</option>
+                    <option value="" disabled>Select the old unit&apos;s next status</option>
                     <option value="AVAILABLE">Available — inspected and ready for reassignment</option>
                     <option value="UNDER_MAINTENANCE">Under Maintenance</option>
                     <option value="DEFECTIVE">Defective</option>

@@ -1,11 +1,18 @@
  "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { createAssetAction } from "@/lib/asset-actions";
-import { ASSET_BRANCHES } from "@/lib/asset-constants";
+import {
+  ASSET_BRANCHES,
+  ASSET_CONDITIONS,
+  ASSET_LIFECYCLE_STATUSES,
+  prettyAssetValue,
+} from "@/lib/asset-constants";
 
 type Props = {
   categories: { id: string; name: string }[];
+  departments: { id: string; name: string; code: string | null }[];
   employees: {
     id: string;
     fullName: string;
@@ -17,11 +24,11 @@ type Props = {
 
 type ReviewRow = { section: string; label: string; value: string };
 
-const conditions = ["NEW", "GOOD", "FAIR", "POOR"] as const;
-const statuses = ["AVAILABLE", "UNDER_MAINTENANCE", "DEFECTIVE", "RETIRED", "DISPOSED"] as const;
+const conditions = ASSET_CONDITIONS;
+const statuses = ASSET_LIFECYCLE_STATUSES;
 
 function pretty(value: string) {
-  return value.replaceAll("_", " ");
+  return prettyAssetValue(value);
 }
 
 function dateLabel(value: string) {
@@ -41,7 +48,8 @@ function costLabel(value: string) {
   }).format(Number(value));
 }
 
-export default function AssetRegisterDialog({ categories, employees, onSuccess }: Props) {
+export default function AssetRegisterDialog({ categories, departments, employees, onSuccess }: Props) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<"edit" | "review">("edit");
   const [rows, setRows] = useState<ReviewRow[]>([]);
@@ -104,6 +112,8 @@ export default function AssetRegisterDialog({ categories, employees, onSuccess }
       { section: "Asset Identification", label: "Model", value: val("model") || "Not provided" },
       { section: "Asset Identification", label: "Serial Number", value: val("serialNumber") || "Not provided" },
       { section: "Asset Identification", label: "Property Number", value: val("propertyNumber") || "Not provided" },
+      { section: "Asset Identification", label: "Location", value: val("location") || "Not provided" },
+      { section: "Asset Identification", label: "Department", value: departments.find(item => item.id === val("departmentId"))?.name || person?.departmentName || "Not provided" },
 
       { section: "Custodian Information", label: "Item Custodian", value: person?.fullName || "Not assigned" },
       { section: "Custodian Information", label: "Employee ID", value: person?.employeeId || "Not provided" },
@@ -158,7 +168,7 @@ export default function AssetRegisterDialog({ categories, employees, onSuccess }
         close();
         onSuccess();
       } else {
-        window.location.assign("/assets?success=asset-created");
+        router.push("/assets?success=asset-created");
       }
     } catch (error) {
       console.error("Asset registration request failed:", error);
@@ -241,6 +251,19 @@ export default function AssetRegisterDialog({ categories, employees, onSuccess }
                   <label>Property Number
                     <input name="propertyNumber" maxLength={100} />
                   </label>
+                  <label>Department
+                    <select name="departmentId" defaultValue="">
+                      <option value="">No department</option>
+                      {departments.map(department => (
+                        <option key={department.id} value={department.id}>
+                          {department.name}{department.code ? ` · ${department.code}` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>Specific Location
+                    <input name="location" maxLength={150} placeholder="e.g. 2nd Floor, Finance Office" />
+                  </label>
                 </div>
 
                 <div className="inventory-modal-section-title">02 — CUSTODIAN INFORMATION</div>
@@ -259,7 +282,8 @@ export default function AssetRegisterDialog({ categories, employees, onSuccess }
                     </select>
                     <small className="inventory-custodian-hint">
                       Only active employees in the Employee Directory are listed. Selecting an employee
-                      automatically marks this asset as ASSIGNED.
+                      automatically marks this asset as ASSIGNED and synchronizes its department to the
+                      employee&apos;s department.
                     </small>
                   </label>
                 </div>

@@ -1,0 +1,2 @@
+Asset Tag,Asset Name,Category,Branch,Department,Custodian Employee ID,Brand,Model,Serial Number,Property Number,Purchase Date,Purchase Cost,Warranty Expiration,Supplier,Location,Condition,Status,Notes
+BUG-ICT-001,Example Laptop,Computers and Laptops,Head Office,,EMP-0001,Dell,Latitude 5440,SN-EXAMPLE-001,PROP-2026-001,2026-01-15,55000.00,2029-01-15,Example Supplier,2nd Floor IT Office,GOOD,AVAILABLE,Sample row — delete before importing

@@ -111,7 +111,7 @@ export async function assignAssetToEmployeeAction(
 
       const employee = await tx.employee.findFirst({
         where: { id: data.employeeId, isActive: true },
-        select: { id: true, fullName: true },
+        select: { id: true, fullName: true, departmentId: true },
       });
 
       if (!employee) {
@@ -130,7 +130,7 @@ export async function assignAssetToEmployeeAction(
       // Conditional update prevents two concurrent requests from assigning the same unit.
       const claimed = await tx.asset.updateMany({
         where: { id: asset.id, archivedAt: null, status: "AVAILABLE" },
-        data: { status: "ASSIGNED" },
+        data: { status: "ASSIGNED", departmentId: employee.departmentId },
       });
 
       if (claimed.count !== 1) {
@@ -265,6 +265,11 @@ export async function transferAssetToEmployeeAction(
 
       const newAssignment = await tx.assetAssignment.create({ data: newAssignmentData });
 
+      await tx.asset.update({
+        where: { id: asset.id },
+        data: { departmentId: employee.departmentId },
+      });
+
       const transferData: Prisma.AssetTransferUncheckedCreateInput = {
         assetId: asset.id,
         fromUserId: activeAssignment.assignedToId,
@@ -378,7 +383,7 @@ export async function returnAssetToInventoryAction(
       // Throwing here is intentional: it rolls back the assignment closure if the asset state changed.
       const assetUpdate = await tx.asset.updateMany({
         where: { id: asset.id, archivedAt: null, status: "ASSIGNED" },
-        data: { status: data.returnStatus },
+        data: { status: data.returnStatus, departmentId: null },
       });
 
       if (assetUpdate.count !== 1) {
@@ -525,13 +530,13 @@ export async function replaceAssignedAssetAction(
 
       const releasedOldAsset = await tx.asset.updateMany({
         where: { id: oldAsset.id, archivedAt: null, status: "ASSIGNED" },
-        data: { status: data.oldAssetStatus },
+        data: { status: data.oldAssetStatus, departmentId: null },
       });
       if (releasedOldAsset.count !== 1) throw new AssetReplacementConflictError();
 
       const claimedReplacement = await tx.asset.updateMany({
         where: { id: replacementAsset.id, archivedAt: null, status: "AVAILABLE" },
-        data: { status: "ASSIGNED" },
+        data: { status: "ASSIGNED", departmentId: employee.departmentId },
       });
       if (claimedReplacement.count !== 1) throw new AssetReplacementConflictError();
 

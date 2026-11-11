@@ -38,6 +38,7 @@ async function AdminHomeContent() {
     retired,
     disposed,
     activeEmployees,
+    activeMaintenance,
   ] = await Promise.all([
     prisma.asset.count({ where: activeAssets }),
     prisma.asset.count({ where: { ...activeAssets, status: "AVAILABLE" } }),
@@ -47,6 +48,9 @@ async function AdminHomeContent() {
     prisma.asset.count({ where: { ...activeAssets, status: "RETIRED" } }),
     prisma.asset.count({ where: { ...activeAssets, status: "DISPOSED" } }),
     prisma.employee.count({ where: { isActive: true } }),
+    prisma.maintenance.count({
+      where: { status: { in: ["SCHEDULED", "IN_PROGRESS"] } },
+    }),
   ]);
 
   const assetStats = {
@@ -71,6 +75,7 @@ async function AdminHomeContent() {
         active: helpdesk.active,
         urgent: helpdesk.urgent,
       }}
+      maintenanceStats={{ active: activeMaintenance }}
       recentTickets={helpdesk.recent}
     />
   );
