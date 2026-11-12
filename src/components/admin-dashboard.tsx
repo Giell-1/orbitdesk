@@ -9,6 +9,7 @@ import HelpdeskDashboard from "./helpdesk-dashboard";
 import MaintenanceDashboard from "./maintenance-dashboard";
 import ReportsDashboard from "./reports-dashboard";
 import AuditHistoryDashboard from "./audit-history-dashboard";
+import SettingsDashboard from "./settings-dashboard";
 
 type AssetStats = {
   total: number;
@@ -25,6 +26,7 @@ type HelpdeskStats = {
   total: number;
   active: number;
   urgent: number;
+  overdue: number;
 };
 
 type MaintenanceStats = {
@@ -170,12 +172,14 @@ function TrendChart() {
 
 export default function AdminDashboard({
   adminName,
+  defaultTheme,
   assetStats,
   helpdeskStats,
   maintenanceStats,
   recentTickets,
 }: {
   adminName: string;
+  defaultTheme: "dark" | "light";
   assetStats: AssetStats;
   helpdeskStats: HelpdeskStats;
   maintenanceStats: MaintenanceStats;
@@ -187,9 +191,9 @@ export default function AdminDashboard({
   const [mobileOpen, setMobileOpen] = useState(false);
   const router = useRouter();
   const [theme, setTheme] = useState<"dark" | "light">(() => {
-    if (typeof window === "undefined") return "dark";
+    if (typeof window === "undefined") return defaultTheme;
     const savedTheme = window.localStorage.getItem("orbitdesk-theme");
-    return savedTheme === "dark" || savedTheme === "light" ? savedTheme : "dark";
+    return savedTheme === "dark" || savedTheme === "light" ? savedTheme : defaultTheme;
   });
 
   const assetPercent = (value: number) =>
@@ -479,6 +483,8 @@ export default function AdminDashboard({
               <ReportsDashboard />
             ) : activePage === "Audit History" ? (
               <AuditHistoryDashboard />
+            ) : activePage === "Settings" ? (
+              <SettingsDashboard />
             ) : activePage === "Dashboard" ? (
               <>
                 <div className="page-heading-row">
@@ -507,7 +513,7 @@ export default function AdminDashboard({
                   <div className="glass-card stat-card" style={{ "--glow": "rgba(125,211,252,.12)" } as React.CSSProperties}>
                     <div className="stat-top"><span className="stat-label">Active Tickets</span><span className="stat-icon" style={{ "--icon-color": "#7dd3fc", "--icon-bg": "rgba(125,211,252,.1)" } as React.CSSProperties}>▤</span></div>
                     <div className="stat-value">{helpdeskStats.active.toLocaleString("en-PH")}</div>
-                    <div className="stat-foot"><span className="warning">● {helpdeskStats.urgent} urgent</span><span>needs attention</span></div>
+                    <div className="stat-foot"><span className="warning">● {helpdeskStats.urgent} urgent</span><span>{helpdeskStats.overdue} past SLA</span></div>
                   </div>
                   <div className="glass-card stat-card" style={{ "--glow": "rgba(250,204,21,.12)" } as React.CSSProperties}>
                     <div className="stat-top"><span className="stat-label">Active Employees</span><span className="stat-icon" style={{ "--icon-color": "#facc15", "--icon-bg": "rgba(250,204,21,.1)" } as React.CSSProperties}>♙</span></div>

@@ -15,6 +15,7 @@ import {
   type AssetSort,
   type AssetStatus,
 } from "./asset-constants";
+import { getWarrantyAlertDays } from "./settings-keys";
 
 export type AssetArchivedView = "ACTIVE" | "ARCHIVED" | "ALL";
 export type AssetWarrantyFilter = "ALL" | "EXPIRING_90" | "EXPIRED";
@@ -126,6 +127,7 @@ export type AssetInventoryPage = {
   stats: AssetInventoryStats;
   attention: AssetAttentionCounts;
   options: AssetInventoryOptions;
+  warrantyWindowDays: number;
 };
 
 export type AssetViewerScope = {
@@ -280,14 +282,15 @@ function searchWhere(query: string): Prisma.AssetWhereInput | null {
   };
 }
 
-function warrantyWindowEnd() {
+function warrantyWindowEnd(days: number) {
   const end = new Date();
-  end.setDate(end.getDate() + ASSET_WARRANTY_WINDOW_DAYS);
+  end.setDate(end.getDate() + days);
   return end;
 }
 
 export function attentionWhere(
-  attention: AssetAttentionFilter
+  attention: AssetAttentionFilter,
+  warrantyWindowDays = ASSET_WARRANTY_WINDOW_DAYS
 ): Prisma.AssetWhereInput {
   const now = new Date();
 
@@ -310,7 +313,12 @@ export function attentionWhere(
         ],
       };
     case "WARRANTY_EXPIRING":
-      return { warrantyExpiresAt: { gte: now, lte: warrantyWindowEnd() } };
+      return {
+        warrantyExpiresAt: {
+          gte: now,
+          lte: warrantyWindowEnd(warrantyWindowDays),
+        },
+      };
     case "WARRANTY_EXPIRED":
       return { warrantyExpiresAt: { lt: now } };
     case "INACTIVE_CUSTODIAN":
@@ -350,7 +358,10 @@ export function attentionWhere(
   }
 }
 
-function filterWhere(filters: AssetInventoryFilters): Prisma.AssetWhereInput {
+function filterWhere(
+  filters: AssetInventoryFilters,
+  warrantyWindowDays: number
+): Prisma.AssetWhereInput {
   const parts: Prisma.AssetWhereInput[] = [];
   const search = searchWhere(filters.q);
   if (search) parts.push(search);
@@ -369,12 +380,15 @@ function filterWhere(filters: AssetInventoryFilters): Prisma.AssetWhereInput {
     parts.push({ warrantyExpiresAt: { lt: new Date() } });
   } else if (filters.warranty === "EXPIRING_90") {
     parts.push({
-      warrantyExpiresAt: { gte: new Date(), lte: warrantyWindowEnd() },
+      warrantyExpiresAt: {
+        gte: new Date(),
+        lte: warrantyWindowEnd(warrantyWindowDays),
+      },
     });
   }
 
   if (filters.attention !== "ALL") {
-    parts.push(attentionWhere(filters.attention));
+    parts.push(attentionWhere(filters.attention, warrantyWindowDays));
   }
 
   return parts.length ? { AND: parts } : {};
@@ -461,7 +475,8 @@ async function getOptions(): Promise<AssetInventoryOptions> {
 }
 
 async function getStats(
-  baseWhere: Prisma.AssetWhereInput
+  baseWhere: Prisma.AssetWhereInput,
+  warrantyWindowDays: number
 ): Promise<{ stats: AssetInventoryStats; attention: AssetAttentionCounts }> {
   const visibleActive = { AND: [{ archivedAt: null }, baseWhere] };
   const visibleAnyArchive = baseWhere;
@@ -493,7 +508,12 @@ async function getStats(
       where: {
         AND: [
           visibleActive,
-          { warrantyExpiresAt: { gte: now, lte: warrantyWindowEnd() } },
+          {
+            warrantyExpiresAt: {
+              gte: now,
+              lte: warrantyWindowEnd(warrantyWindowDays),
+            },
+          },
         ],
       },
     }),
@@ -549,6 +569,7 @@ export async function queryAssetInventory(
   pageSize = 20
 ): Promise<AssetInventoryPage> {
   const filters = normalizeAssetInventoryFilters(filtersInput);
+  const warrantyWindowDays = await getWarrantyAlertDays();
   const scopeFilter = viewerWhere(scope);
   const baseParts: Prisma.AssetWhereInput[] = [];
   if (scopeFilter) baseParts.push(scopeFilter);
@@ -560,7 +581,7 @@ export async function queryAssetInventory(
     AND: [
       archivedWhere(filters.archived),
       baseWhere,
-      filterWhere(filters),
+      filterWhere(filters, warrantyWindowDays),
     ],
   };
 
@@ -568,7 +589,7 @@ export async function queryAssetInventory(
   const [filteredTotal, options, health] = await Promise.all([
     prisma.asset.count({ where }),
     getOptions(),
-    getStats(baseWhere),
+    getStats(baseWhere, warrantyWindowDays),
   ]);
 
   const pageCount = Math.max(1, Math.ceil(filteredTotal / safePageSize));
@@ -655,6 +676,7 @@ export async function queryAssetInventory(
     stats: health.stats,
     attention: health.attention,
     options,
+    warrantyWindowDays,
   };
 }
 

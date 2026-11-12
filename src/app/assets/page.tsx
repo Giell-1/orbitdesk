@@ -423,7 +423,7 @@ async function AssetInventoryContent({ searchParams }: Props) {
               Warranty
               <select name="warranty" defaultValue={first(params.warranty) || "ALL"}>
                 <option value="ALL">Any warranty</option>
-                <option value="EXPIRING_90">Expiring in 90 days</option>
+                <option value="EXPIRING_90">Expiring in {data.warrantyWindowDays} days</option>
                 <option value="EXPIRED">Already expired</option>
               </select>
             </label>

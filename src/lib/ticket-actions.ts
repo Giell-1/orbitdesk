@@ -10,6 +10,7 @@ import { requireHelpdeskAccess } from "./auth";
 import { generateTicketNumber } from "./ticket-number";
 import { TICKET_BRANCHES } from "./ticket-constants";
 import { sendNewTicketNotifications } from "./ticket-email";
+import { getTicketSlaHours } from "./settings-keys";
 
 const TICKET_CATEGORIES = [
   "HARDWARE",
@@ -104,6 +105,10 @@ function parseDateOnly(value: string | undefined) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+function slaCutoff(hours: number) {
+  return new Date(Date.now() - hours * 60 * 60 * 1000);
+}
+
 function csvCell(value: unknown) {
   let text = value == null ? "" : String(value);
 
@@ -121,8 +126,9 @@ function csvTimestamp(value: Date | null | undefined) {
 
 export async function getTicketWorkspaceData() {
   await requireHelpdeskAccess();
+  const slaHours = await getTicketSlaHours();
 
-  const [tickets, technicians, departments] = await Promise.all([
+  const [tickets, technicians, departments, overdue] = await Promise.all([
     prisma.ticket.findMany({
       orderBy: { createdAt: "desc" },
       take: 250,
@@ -170,6 +176,12 @@ export async function getTicketWorkspaceData() {
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
+    prisma.ticket.count({
+      where: {
+        status: { notIn: ["RESOLVED", "CLOSED"] },
+        createdAt: { lt: slaCutoff(slaHours) },
+      },
+    }),
   ]);
 
   const byStatus = {
@@ -189,8 +201,10 @@ export async function getTicketWorkspaceData() {
     tickets,
     technicians,
     departments,
+    slaHours,
     stats: {
       total: tickets.length,
+      overdue,
       ...byStatus,
       active:
         byStatus.OPEN +
@@ -209,8 +223,9 @@ export async function getTicketWorkspaceData() {
 
 export async function getTicketSummary() {
   await requireHelpdeskAccess();
+  const slaHours = await getTicketSlaHours();
 
-  const [grouped, total, urgent, recent] = await Promise.all([
+  const [grouped, total, urgent, overdue, recent] = await Promise.all([
     prisma.ticket.groupBy({
       by: ["status"],
       _count: { _all: true },
@@ -220,6 +235,12 @@ export async function getTicketSummary() {
       where: {
         priority: "URGENT",
         status: { notIn: ["RESOLVED", "CLOSED"] },
+      },
+    }),
+    prisma.ticket.count({
+      where: {
+        status: { notIn: ["RESOLVED", "CLOSED"] },
+        createdAt: { lt: slaCutoff(slaHours) },
       },
     }),
     prisma.ticket.findMany({
@@ -256,6 +277,8 @@ export async function getTicketSummary() {
   return {
     total,
     urgent,
+    overdue,
+    slaHours,
     byStatus,
     active:
       byStatus.OPEN +

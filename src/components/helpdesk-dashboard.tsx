@@ -97,6 +97,14 @@ function formatDate(value: Date | string | null | undefined) {
   return value ? new Date(value).toLocaleString() : "—";
 }
 
+function isPastSla(
+  ticket: { createdAt: Date | string; status: string },
+  slaHours: number
+) {
+  if (ticket.status === "RESOLVED" || ticket.status === "CLOSED") return false;
+  return Date.now() - new Date(ticket.createdAt).getTime() > slaHours * 3_600_000;
+}
+
 function ticketSummary(
   title: string | null,
   description: string,
@@ -194,6 +202,7 @@ export default function HelpdeskDashboard({
 
   const tickets = data?.tickets ?? [];
   const stats = data?.stats;
+  const slaHours = data?.slaHours ?? 24;
 
   const filteredTickets = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -529,7 +538,13 @@ export default function HelpdeskDashboard({
           <div className="glass-card stat-card">
             <div className="stat-label">Active Queue</div>
             <div className="stat-value warning">{stats.active}</div>
-            <div className="stat-foot">Pending or in progress</div>
+            <div className="stat-foot">
+              {stats.overdue > 0 ? (
+                <span className="negative">● {stats.overdue} past SLA</span>
+              ) : (
+                "Pending or in progress"
+              )}
+            </div>
           </div>
 
           <div className="glass-card stat-card">
@@ -692,6 +707,11 @@ export default function HelpdeskDashboard({
                       {ticket.status === "CLOSED" && ticket.closedAt && (
                         <div className="ticket-id">
                           {formatDate(ticket.closedAt)}
+                        </div>
+                      )}
+                      {isPastSla(ticket, slaHours) && (
+                        <div className="ticket-id ticket-overdue">
+                          ● Past {slaHours}h SLA
                         </div>
                       )}
                     </td>
