@@ -15,6 +15,8 @@ import {
   type AssetInventoryFilters,
 } from "@/lib/asset-inventory";
 import { logoutAction } from "@/lib/auth-actions";
+import AmbientNetwork from "@/components/ambient-network";
+import ThemeToggle from "@/components/theme-toggle";
 import {
   AssetInventoryCategoryPanel,
   AssetInventoryHeadingActions,
@@ -96,7 +98,7 @@ export default function AssetInventoryPage(props: Props) {
   return (
     <Suspense
       fallback={
-        <main className="inventory-shell">
+        <main className="app-root inventory-shell">
           <div className="inventory-content">
             <div className="inventory-empty">
               <span>▦</span>
@@ -187,7 +189,8 @@ async function AssetInventoryContent({ searchParams }: Props) {
   ].filter(Boolean).length;
 
   return (
-    <main className="inventory-shell">
+    <main className="app-root inventory-shell">
+      <AmbientNetwork />
       <header className="inventory-topbar">
         <a href="/assets" className="inventory-brand">
           <span className="inventory-brand-mark">O</span>
@@ -195,6 +198,7 @@ async function AssetInventoryContent({ searchParams }: Props) {
         </a>
 
         <div className="inventory-topbar-right">
+          <ThemeToggle className="inventory-theme-toggle" />
           {user.helpdeskRole && (
             <a href="/tickets" className="inventory-secondary-button">
               Helpdesk Tickets

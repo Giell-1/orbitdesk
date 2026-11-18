@@ -25,10 +25,17 @@ export default function Home() {
   );
 }
 
+function dayKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
 async function AdminHomeContent() {
   const administrator = await requireAdministrator();
 
   const activeAssets = { archivedAt: null };
+  const activityStart = new Date();
+  activityStart.setHours(0, 0, 0, 0);
+  activityStart.setDate(activityStart.getDate() - 29);
 
   const [
     total,
@@ -40,6 +47,9 @@ async function AdminHomeContent() {
     disposed,
     activeEmployees,
     activeMaintenance,
+    auditLogs,
+    createdTickets,
+    resolvedTickets,
   ] = await Promise.all([
     prisma.asset.count({ where: activeAssets }),
     prisma.asset.count({ where: { ...activeAssets, status: "AVAILABLE" } }),
@@ -52,7 +62,54 @@ async function AdminHomeContent() {
     prisma.maintenance.count({
       where: { status: { in: ["SCHEDULED", "IN_PROGRESS"] } },
     }),
+    prisma.auditLog.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 6,
+      select: {
+        id: true,
+        action: true,
+        module: true,
+        description: true,
+        createdAt: true,
+        actor: { select: { fullName: true } },
+      },
+    }),
+    prisma.ticket.findMany({
+      where: { createdAt: { gte: activityStart } },
+      select: { createdAt: true },
+    }),
+    prisma.ticket.findMany({
+      where: { resolvedAt: { gte: activityStart } },
+      select: { resolvedAt: true },
+    }),
   ]);
+
+  const bucket = new Map<string, { created: number; resolved: number }>();
+  for (let index = 0; index < 30; index += 1) {
+    const date = new Date(activityStart);
+    date.setDate(activityStart.getDate() + index);
+    bucket.set(dayKey(date), { created: 0, resolved: 0 });
+  }
+  for (const ticket of createdTickets) {
+    const entry = bucket.get(dayKey(ticket.createdAt));
+    if (entry) entry.created += 1;
+  }
+  for (const ticket of resolvedTickets) {
+    if (!ticket.resolvedAt) continue;
+    const entry = bucket.get(dayKey(ticket.resolvedAt));
+    if (entry) entry.resolved += 1;
+  }
+
+  const ticketActivity = [...bucket.entries()].map(([key, value]) => {
+    const date = new Date(`${key}T00:00:00`);
+    return {
+      date: key,
+      label: date.toLocaleDateString("en-PH", { month: "short", day: "numeric" }),
+      shortLabel: date.toLocaleDateString("en-PH", { weekday: "short" }),
+      created: value.created,
+      resolved: value.resolved,
+    };
+  });
 
   const assetStats = {
     total,
@@ -70,19 +127,34 @@ async function AdminHomeContent() {
     getSettings(),
   ]);
 
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+
   return (
     <AdminDashboard
       adminName={administrator.fullName}
       defaultTheme={settings.defaultTheme}
+      greeting={greeting}
       assetStats={assetStats}
       helpdeskStats={{
         total: helpdesk.total,
         active: helpdesk.active,
         urgent: helpdesk.urgent,
         overdue: helpdesk.overdue,
+        resolved: helpdesk.byStatus.RESOLVED + helpdesk.byStatus.CLOSED,
+        slaHours: helpdesk.slaHours,
       }}
       maintenanceStats={{ active: activeMaintenance }}
       recentTickets={helpdesk.recent}
+      recentActivity={auditLogs.map(log => ({
+        id: log.id,
+        action: log.action,
+        module: log.module,
+        description: log.description,
+        actorName: log.actor?.fullName ?? "System",
+        createdAt: log.createdAt.toISOString(),
+      }))}
+      ticketActivity={ticketActivity}
     />
   );
 }

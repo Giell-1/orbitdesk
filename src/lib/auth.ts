@@ -72,8 +72,9 @@ export async function getCurrentUser() {
     session.expiresAt <= new Date() ||
     session.user.accountStatus !== "APPROVED"
   ) {
+    // Rendering cannot mutate cookies; the stale cookie is replaced on the next
+    // sign-in and removed by clearUserSession, so only the record is pruned here.
     await prisma.authSession.deleteMany({ where: { tokenHash } });
-    cookieStore.delete(COOKIE_NAME);
     return null;
   }
 

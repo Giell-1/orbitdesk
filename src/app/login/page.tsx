@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import AuthWireframe from "@/components/auth-wireframe";
+import ThemeToggle from "@/components/theme-toggle";
 import LoginForm from "@/components/login-form";
 
 type Props = {
@@ -43,6 +45,7 @@ async function LoginPageContent({ searchParams }: Props) {
 
       <div className="auth-experience">
         <aside className="auth-showcase">
+        <AuthWireframe />
           <div className="auth-showcase-top">
             <span className="auth-system-label">
               <i /> ORBITDESK / WORKSPACE
@@ -111,6 +114,7 @@ async function LoginPageContent({ searchParams }: Props) {
               <span>Orbit<strong>Desk</strong></span>
             </div>
             <span className="auth-secure-badge"><i /> SECURE ACCESS</span>
+            <ThemeToggle className="auth-theme-toggle" />
           </div>
 
           <div className="auth-heading auth-heading-v2">

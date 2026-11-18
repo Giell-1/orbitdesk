@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import { prisma } from "@/lib/prisma";
 import { requireAssetManagement } from "@/lib/auth";
 import { logoutAction } from "@/lib/auth-actions";
+import AmbientNetwork from "@/components/ambient-network";
+import ThemeToggle from "@/components/theme-toggle";
 import AssignmentManagement from "@/components/assignment-management";
 
 export const instant = false;
@@ -14,7 +16,7 @@ export default function AssignmentsPage() {
   return (
     <Suspense
       fallback={
-        <main className="inventory-shell">
+        <main className="app-root inventory-shell">
           <div className="inventory-content">
             <div className="inventory-empty">
               <span>⇄</span>
@@ -183,16 +185,15 @@ async function AssignmentsContent() {
         : "Asset Manager";
 
   return (
-    <main className="inventory-shell">
+    <main className="app-root inventory-shell">
+      <AmbientNetwork />
       <header className="inventory-topbar">
         <a href="/assets" className="inventory-brand">
           <span className="inventory-brand-mark">O</span>
           <span>Orbit<strong>Desk</strong></span>
         </a>
-        <nav className="assignment-top-nav" aria-label="Asset management navigation">
-          <a href="/assignments" aria-current="page">Assignments &amp; Transfers</a>
-        </nav>
         <div className="inventory-topbar-right">
+          <ThemeToggle className="inventory-theme-toggle" />
           <div className="inventory-user">
             <span className="inventory-user-dot" />
             <span><strong>{user.fullName}</strong><small>{roleName}</small></span>

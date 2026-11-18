@@ -3,6 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser, requireHelpdeskAccess } from "@/lib/auth";
 import { logoutAction } from "@/lib/auth-actions";
+import AmbientNetwork from "@/components/ambient-network";
+import ThemeToggle from "@/components/theme-toggle";
 import HelpdeskDashboard from "@/components/helpdesk-dashboard";
 
 export const metadata = {
@@ -18,7 +20,7 @@ export default function TicketsPage() {
   return (
     <Suspense
       fallback={
-        <main className="inventory-shell">
+        <main className="app-root inventory-shell">
           <div className="inventory-content">
             <div className="empty-search">Loading helpdesk tickets...</div>
           </div>
@@ -49,7 +51,8 @@ async function TicketsContent() {
       : "Helpdesk";
 
   return (
-    <main className="inventory-shell">
+    <main className="app-root inventory-shell">
+      <AmbientNetwork />
       <header className="inventory-topbar">
         <Link href={isSuperAdmin ? "/" : "/tickets"} className="inventory-brand">
           <span className="inventory-brand-mark">O</span>
@@ -59,6 +62,7 @@ async function TicketsContent() {
         </Link>
 
         <div className="inventory-topbar-right">
+          <ThemeToggle className="inventory-theme-toggle" />
           {(isSuperAdmin || user.assetRole) && (
             <Link href="/assets" className="inventory-secondary-button">
               Asset Inventory

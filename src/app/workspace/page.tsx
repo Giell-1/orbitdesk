@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
+import AuthWireframe from "@/components/auth-wireframe";
+import ThemeToggle from "@/components/theme-toggle";
 import { logoutAction } from "@/lib/auth-actions";
 
 export const metadata = {
@@ -24,6 +26,7 @@ export default function WorkspacePage() {
     <Suspense
       fallback={
         <main className="workspace-landing">
+      <AuthWireframe className="workspace-wireframe" />
           <section className="workspace-panel">
             Loading your OrbitDesk workspace...
           </section>
@@ -50,6 +53,7 @@ async function WorkspaceContent() {
 
   return (
     <main className="workspace-landing">
+      <AuthWireframe className="workspace-wireframe" />
       <div className="workspace-ambient" />
 
       <section className="workspace-panel">
@@ -59,6 +63,7 @@ async function WorkspaceContent() {
             <span>Orbit<strong>Desk</strong></span>
           </Link>
 
+          <ThemeToggle className="public-theme-toggle" />
           <form action={logoutAction}>
             <button className="workspace-logout" type="submit">
               Sign out

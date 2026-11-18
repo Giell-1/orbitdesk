@@ -239,7 +239,11 @@ export default function AssignmentManagement({
           <h1>Assignments <span>&amp; Transfers</span></h1>
           <p>Manage equipment custody, employee transfers, and returns with a traceable history.</p>
         </div>
-        <div className="assignment-heading-actions" />
+        <div className="assignment-heading-actions">
+          <a href="/workspace" className="inventory-secondary-button assignment-back-button">
+            <span aria-hidden="true">←</span> Back to Dashboard
+          </a>
+        </div>
       </div>
 
       <section className="assignment-summary-grid">

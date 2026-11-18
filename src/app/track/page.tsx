@@ -1,4 +1,6 @@
 import Link from "next/link";
+import AuthWireframe from "@/components/auth-wireframe";
+import ThemeToggle from "@/components/theme-toggle";
 import PublicTrackForm from "@/components/public-track-form";
 
 export const metadata = {
@@ -8,6 +10,7 @@ export const metadata = {
 export default function TrackTicketPage() {
   return (
     <main className="workspace-landing">
+      <AuthWireframe className="workspace-wireframe" />
       <div className="workspace-ambient" />
 
       <section className="workspace-panel">
@@ -20,6 +23,7 @@ export default function TrackTicketPage() {
           </Link>
 
           <div className="public-track-nav">
+            <ThemeToggle className="public-theme-toggle" />
             <Link href="/request" className="workspace-logout">
               Submit a request
             </Link>

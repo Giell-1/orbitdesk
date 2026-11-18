@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { requireAssetManagement } from "@/lib/auth";
 import { logoutAction } from "@/lib/auth-actions";
+import AmbientNetwork from "@/components/ambient-network";
+import ThemeToggle from "@/components/theme-toggle";
 import {
   getEmployeeDirectoryData,
   getAvailableEmployeeAccounts,
@@ -17,7 +19,7 @@ export default function EmployeesPage() {
   return (
     <Suspense
       fallback={
-        <main className="inventory-shell">
+        <main className="app-root inventory-shell">
           <div className="inventory-content">
             <div className="inventory-empty">
               <span>♙</span>
@@ -43,7 +45,8 @@ async function EmployeesContent() {
     : [];
 
   return (
-    <main className="inventory-shell">
+    <main className="app-root inventory-shell">
+      <AmbientNetwork />
       <header className="inventory-topbar">
         <a href="/assets" className="inventory-brand">
           <span className="inventory-brand-mark">O</span>
@@ -51,6 +54,7 @@ async function EmployeesContent() {
         </a>
 
         <div className="inventory-topbar-right">
+          <ThemeToggle className="inventory-theme-toggle" />
           <div className="inventory-user">
             <span className="inventory-user-dot" />
             <span>

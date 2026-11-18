@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { getPublicTicketOptions } from "@/lib/public-ticket-actions";
+import AuthWireframe from "@/components/auth-wireframe";
+import ThemeToggle from "@/components/theme-toggle";
 import PublicTicketForm from "@/components/public-ticket-form";
 
 export const metadata = {
@@ -12,6 +14,7 @@ export default function PublicRequestPage() {
     <Suspense
       fallback={
         <main className="workspace-landing">
+          <AuthWireframe className="workspace-wireframe" />
           <section className="workspace-panel">
             Loading the support request form...
           </section>
@@ -28,6 +31,7 @@ async function PublicRequestContent() {
 
   return (
     <main className="workspace-landing">
+      <AuthWireframe className="workspace-wireframe" />
       <div className="workspace-ambient" />
 
       <section className="workspace-panel">
@@ -40,6 +44,7 @@ async function PublicRequestContent() {
           </Link>
 
           <div className="public-track-nav">
+            <ThemeToggle className="public-theme-toggle" />
             <Link href="/track" className="workspace-logout">
               Track a ticket
             </Link>
