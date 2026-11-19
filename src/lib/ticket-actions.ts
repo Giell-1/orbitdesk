@@ -10,7 +10,16 @@ import { requireHelpdeskAccess } from "./auth";
 import { generateTicketNumber } from "./ticket-number";
 import { TICKET_BRANCHES } from "./ticket-constants";
 import { sendNewTicketNotifications } from "./ticket-email";
+import { notifyHelpdeskTeam, notifyUser } from "./notifications";
+import {
+  collectAttachmentFiles,
+  saveTicketAttachments,
+  validateAttachments,
+} from "./ticket-attachments";
 import { getTicketSlaHours } from "./settings-keys";
+import { slaCutoff } from "./ticket-sla";
+import { csvCell } from "./csv-safety";
+import { nextResolutionTimestamps } from "./ticket-status";
 
 const TICKET_CATEGORIES = [
   "HARDWARE",
@@ -105,21 +114,6 @@ function parseDateOnly(value: string | undefined) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function slaCutoff(hours: number) {
-  return new Date(Date.now() - hours * 60 * 60 * 1000);
-}
-
-function csvCell(value: unknown) {
-  let text = value == null ? "" : String(value);
-
-  // Prevent spreadsheet apps from evaluating user-supplied values as formulas.
-  if (/^[=+\-@\t\r]/.test(text)) {
-    text = `'${text}`;
-  }
-
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
 function csvTimestamp(value: Date | null | undefined) {
   return value ? value.toISOString() : "";
 }
@@ -154,7 +148,7 @@ export async function getTicketWorkspaceData() {
           select: { id: true, fullName: true, helpdeskRole: true },
         },
         department: { select: { id: true, name: true } },
-        _count: { select: { comments: true } },
+        _count: { select: { comments: true, attachments: true } },
       },
     }),
     prisma.user.findMany({
@@ -327,6 +321,17 @@ export async function getTicketDetail(ticketId: string) {
           createdAt: true,
         },
       },
+      attachments: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          fileName: true,
+          mimeType: true,
+          sizeBytes: true,
+          createdAt: true,
+          uploadedBy: { select: { fullName: true } },
+        },
+      },
     },
   });
 }
@@ -399,6 +404,15 @@ export async function createTicket(input: unknown) {
       revalidatePath("/tickets");
       revalidatePath("/");
 
+      await notifyHelpdeskTeam(
+        {
+          title: `New ticket ${ticket.ticketNumber}`,
+          message: `${data.requesterName} · ${data.branch}`,
+          href: "/tickets",
+        },
+        { excludeUserIds: [user.id] }
+      );
+
       await sendNewTicketNotifications({
         ticketNumber: ticket.ticketNumber,
         requesterName: data.requesterName,
@@ -463,6 +477,7 @@ export async function updateTicket(input: unknown) {
       assignedToId: true,
       resolvedAt: true,
       closedAt: true,
+      slaAlertedAt: true,
     },
   });
 
@@ -493,15 +508,16 @@ export async function updateTicket(input: unknown) {
 
   const status = data.status;
   const now = new Date();
-  const wasResolved =
-    existing.status === "RESOLVED" || existing.status === "CLOSED";
-  const resolvedAt =
-    status === "RESOLVED" || status === "CLOSED"
-      ? wasResolved
-        ? existing.resolvedAt ?? now
-        : now
-      : null;
-  const closedAt = null;
+  const { resolvedAt, closedAt } = nextResolutionTimestamps({
+    status,
+    previousStatus: existing.status,
+    previousResolvedAt: existing.resolvedAt,
+    now,
+  });
+  const reopened =
+    (existing.status === "RESOLVED" || existing.status === "CLOSED") &&
+    status !== "RESOLVED" &&
+    status !== "CLOSED";
 
   try {
     await prisma.$transaction([
@@ -514,6 +530,8 @@ export async function updateTicket(input: unknown) {
           assignedToId: data.assignedToId,
           resolvedAt,
           closedAt,
+          // A reopened ticket may breach the SLA again, so allow a new alert.
+          slaAlertedAt: reopened ? null : existing.slaAlertedAt,
         },
       }),
 
@@ -547,6 +565,30 @@ export async function updateTicket(input: unknown) {
 
   revalidatePath("/tickets");
   revalidatePath("/");
+
+  if (data.assignedToId && data.assignedToId !== existing.assignedToId) {
+    await notifyUser(data.assignedToId, {
+      title: `Ticket ${existing.ticketNumber} assigned to you`,
+      message:
+        status === "RESOLVED" || status === "CLOSED"
+          ? "This ticket was assigned to you as resolved."
+          : `Priority ${data.priority} · opened by the helpdesk.`,
+      href: "/tickets",
+    });
+  }
+
+  if (
+    resolvedAt &&
+    data.assignedToId &&
+    data.assignedToId !== user.id &&
+    data.assignedToId === existing.assignedToId
+  ) {
+    await notifyUser(data.assignedToId, {
+      title: `Ticket ${existing.ticketNumber} ${status.toLowerCase()}`,
+      message: `${user.fullName} marked the ticket ${status.toLowerCase()}.`,
+      href: "/tickets",
+    });
+  }
 
   return {
     success: true as const,
@@ -714,10 +756,19 @@ export async function generateTicketReport(input: unknown) {
   };
 }
 
-export async function addTicketComment(input: unknown) {
+export async function addTicketComment(formData: FormData) {
   const user = await requireHelpdeskAccess();
 
-  const parsed = commentSchema.safeParse(input);
+  const text = (key: string) => {
+    const value = formData.get(key);
+    return typeof value === "string" ? value : "";
+  };
+
+  const parsed = commentSchema.safeParse({
+    ticketId: text("ticketId"),
+    body: text("body"),
+    isInternal: text("isInternal") === "true",
+  });
 
   if (!parsed.success) {
     return {
@@ -728,9 +779,20 @@ export async function addTicketComment(input: unknown) {
 
   const data = parsed.data;
 
+  const attachmentCheck = validateAttachments(
+    collectAttachmentFiles(formData)
+  );
+
+  if (!attachmentCheck.ok) {
+    return {
+      success: false as const,
+      message: attachmentCheck.message,
+    };
+  }
+
   const ticket = await prisma.ticket.findUnique({
     where: { id: data.ticketId },
-    select: { id: true, ticketNumber: true },
+    select: { id: true, ticketNumber: true, assignedToId: true },
   });
 
   if (!ticket) {
@@ -771,10 +833,30 @@ export async function addTicketComment(input: unknown) {
     };
   }
 
+  const attachments = await saveTicketAttachments({
+    ticketId: ticket.id,
+    files: attachmentCheck.files,
+    uploadedById: user.id,
+  });
+
+  if (ticket.assignedToId && ticket.assignedToId !== user.id) {
+    await notifyUser(ticket.assignedToId, {
+      title: `New update on ${ticket.ticketNumber}`,
+      message: `${user.fullName} added ${
+        data.isInternal ? "an internal note" : "a public reply"
+      }${attachments.saved ? " with attachments" : ""}.`,
+      href: "/tickets",
+    });
+  }
+
   revalidatePath("/tickets");
 
   return {
     success: true as const,
-    message: "Comment added.",
+    message: attachments.saved
+      ? `Comment added with ${attachments.saved} attachment${
+          attachments.saved === 1 ? "" : "s"
+        }.`
+      : "Comment added.",
   };
 }

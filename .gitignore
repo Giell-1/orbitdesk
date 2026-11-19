@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -41,3 +42,20 @@ yarn-error.log*
 next-env.d.ts
 
 /generated/prisma
+
+# local uploads (ticket attachments)
+/storage/
+
+# local backups and scratch copies
+backups/
+*.bak
+*.bak-*
+*.backup
+*.backup-*
+*.backup2
+*.before-*
+*.pre-*
+*-backup
+prisma/migration-drafts/
+prisma/migrations/**/*.backup
+prisma/migrations/**/*.before-*

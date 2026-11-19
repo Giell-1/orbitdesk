@@ -64,6 +64,9 @@ async function WorkspaceContent() {
           </Link>
 
           <ThemeToggle className="public-theme-toggle" />
+          <Link href="/account" className="workspace-logout">
+            My account
+          </Link>
           <form action={logoutAction}>
             <button className="workspace-logout" type="submit">
               Sign out

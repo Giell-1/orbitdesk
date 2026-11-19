@@ -3,6 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { submitPublicTicket } from "@/lib/public-ticket-actions";
+import {
+  ATTACHMENT_ACCEPT,
+  MAX_ATTACHMENTS_PER_UPLOAD,
+  formatFileSize,
+} from "@/lib/attachment-constants";
 
 type Department = { id: string; name: string };
 
@@ -35,11 +40,13 @@ export default function PublicTicketForm({
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<{
     ticketNumber: string;
     submittedAt: string;
+    attachmentCount: number;
   } | null>(null);
 
   function updateDraft<K extends keyof Draft>(key: K, value: Draft[K]) {
@@ -55,10 +62,15 @@ export default function PublicTicketForm({
     setError(null);
 
     try {
-      const result = await submitPublicTicket({
-        ...draft,
-        anydeskAddress: draft.anydeskAddress || undefined,
-      });
+      const formData = new FormData();
+      for (const [key, value] of Object.entries(draft)) {
+        formData.set(key, value);
+      }
+      for (const file of files) {
+        formData.append("attachments", file);
+      }
+
+      const result = await submitPublicTicket(formData);
 
       if (!result.success) {
         setError(result.message);
@@ -68,9 +80,11 @@ export default function PublicTicketForm({
       // Close the popup and show the confirmation with the captured date/time.
       setOpen(false);
       setDraft(emptyDraft);
+      setFiles([]);
       setReceipt({
         ticketNumber: result.ticketNumber,
         submittedAt: result.submittedAt,
+        attachmentCount: result.attachmentCount,
       });
     } catch {
       setError("The ticket could not be submitted. Please try again.");
@@ -103,6 +117,11 @@ export default function PublicTicketForm({
             <small>
               Reference {receipt.ticketNumber} · Submitted{" "}
               {new Date(receipt.submittedAt).toLocaleString()}
+              {receipt.attachmentCount > 0
+                ? ` · ${receipt.attachmentCount} attachment${
+                    receipt.attachmentCount === 1 ? "" : "s"
+                  }`
+                : ""}
             </small>
             <Link href="/track" className="public-track-link">
               Track this ticket →
@@ -256,6 +275,48 @@ export default function PublicTicketForm({
                       updateDraft("anydeskAddress", event.target.value)
                     }
                   />
+                </div>
+
+                <div className="um-field um-field-wide">
+                  <label htmlFor="public-attachments">
+                    Attachments (optional)
+                  </label>
+                  <input
+                    id="public-attachments"
+                    type="file"
+                    multiple
+                    accept={ATTACHMENT_ACCEPT}
+                    className="attachment-input"
+                    onChange={event => {
+                      const selected = Array.from(event.target.files ?? []);
+                      setFiles(selected.slice(0, MAX_ATTACHMENTS_PER_UPLOAD));
+                    }}
+                  />
+                  <small className="attachment-hint">
+                    Up to {MAX_ATTACHMENTS_PER_UPLOAD} files, 5 MB each —
+                    screenshots, PDFs, logs or documents.
+                  </small>
+                  {files.length > 0 && (
+                    <ul className="attachment-selected">
+                      {files.map(file => (
+                        <li key={`${file.name}-${file.size}`}>
+                          <span>{file.name}</span>
+                          <small>{formatFileSize(file.size)}</small>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${file.name}`}
+                            onClick={() =>
+                              setFiles(current =>
+                                current.filter(item => item !== file)
+                              )
+                            }
+                          >
+                            ×
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
 
                 <div className="um-field um-field-wide">

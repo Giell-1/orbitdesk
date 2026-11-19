@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { logoutAction } from "@/lib/auth-actions";
 import UserManagement from "./user-management";
 import EmployeeDirectoryDashboard from "./employee-directory-dashboard";
@@ -662,13 +663,17 @@ export default function AdminDashboard({
                 )}
               </div>
 
-              <div className="user-profile">
+              <Link
+                href="/account"
+                className="user-profile"
+                title="My account"
+              >
                 <div className="avatar">{initials || "OD"}</div>
                 <div className="profile-copy">
                   <div className="profile-name">{adminName}</div>
                   <div className="profile-role">System Administrator</div>
                 </div>
-              </div>
+              </Link>
               <form action={logoutAction}>
                 <button className="icon-button" type="submit" title="Sign out" aria-label="Sign out">
                   <Icon name="logout" />

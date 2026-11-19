@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "bootstrap:admin": "tsx scripts/create-first-admin.ts"
   },
   "dependencies": {
@@ -33,7 +35,8 @@
     "prisma": "^7.10.1",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.7"
   },
   "type": "module"
 }

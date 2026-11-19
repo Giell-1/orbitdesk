@@ -10,6 +10,12 @@ import {
   updateTicket,
 } from "@/lib/ticket-actions";
 import { TICKET_BRANCHES } from "@/lib/ticket-constants";
+import {
+  ATTACHMENT_ACCEPT,
+  MAX_ATTACHMENTS_PER_UPLOAD,
+  formatFileSize,
+} from "@/lib/attachment-constants";
+import { isPastSla } from "@/lib/ticket-sla";
 
 type WorkspaceData = Awaited<ReturnType<typeof getTicketWorkspaceData>>;
 type TicketDetail = NonNullable<Awaited<ReturnType<typeof getTicketDetail>>>;
@@ -97,14 +103,6 @@ function formatDate(value: Date | string | null | undefined) {
   return value ? new Date(value).toLocaleString() : "—";
 }
 
-function isPastSla(
-  ticket: { createdAt: Date | string; status: string },
-  slaHours: number
-) {
-  if (ticket.status === "RESOLVED" || ticket.status === "CLOSED") return false;
-  return Date.now() - new Date(ticket.createdAt).getTime() > slaHours * 3_600_000;
-}
-
 function ticketSummary(
   title: string | null,
   description: string,
@@ -155,6 +153,7 @@ export default function HelpdeskDashboard({
   const [savingDetail, setSavingDetail] = useState(false);
 
   const [comment, setComment] = useState("");
+  const [commentFiles, setCommentFiles] = useState<File[]>([]);
   const [commentInternal, setCommentInternal] = useState(true);
   const [postingComment, setPostingComment] = useState(false);
 
@@ -290,6 +289,7 @@ export default function HelpdeskDashboard({
     setDetail(null);
     setDetailFeedback(null);
     setComment("");
+    setCommentFiles([]);
     setCommentInternal(true);
 
     try {
@@ -326,6 +326,7 @@ export default function HelpdeskDashboard({
     setDetail(null);
     setDetailFeedback(null);
     setComment("");
+    setCommentFiles([]);
   }
 
   async function reloadDetail(ticketId: string) {
@@ -437,11 +438,15 @@ export default function HelpdeskDashboard({
     setDetailFeedback(null);
 
     try {
-      const result = await addTicketComment({
-        ticketId: detail.id,
-        body: comment,
-        isInternal: commentInternal,
-      });
+      const formData = new FormData();
+      formData.set("ticketId", detail.id);
+      formData.set("body", comment);
+      formData.set("isInternal", String(commentInternal));
+      for (const file of commentFiles) {
+        formData.append("attachments", file);
+      }
+
+      const result = await addTicketComment(formData);
 
       if (!result.success) {
         setDetailFeedback({ type: "error", message: result.message });
@@ -449,6 +454,7 @@ export default function HelpdeskDashboard({
       }
 
       setComment("");
+      setCommentFiles([]);
       setDetailFeedback({ type: "success", message: result.message });
       await reloadDetail(detail.id);
       await refresh(false);
@@ -669,6 +675,8 @@ export default function HelpdeskDashboard({
                         {ticket.ticketNumber} ·{" "}
                         {ticket._count.comments} comment
                         {ticket._count.comments === 1 ? "" : "s"}
+                        {ticket._count.attachments > 0 &&
+                          ` · 📎 ${ticket._count.attachments}`}
                       </div>
                     </td>
                     <td>
@@ -1158,6 +1166,48 @@ export default function HelpdeskDashboard({
                   <p>{detail.description}</p>
                 </div>
 
+                {detail.attachments.length > 0 && (
+                  <div className="hd-attachments">
+                    <span className="hd-section-label">ATTACHMENTS</span>
+                    <ul className="attachment-list">
+                      {detail.attachments.map(file => (
+                        <li key={file.id}>
+                          <a
+                            href={`/api/ticket-attachments/${file.id}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="attachment-link"
+                          >
+                            {file.mimeType.startsWith("image/") ? (
+                              // Cookies authenticate this request, so the
+                              // thumbnail can use the protected route directly.
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={`/api/ticket-attachments/${file.id}`}
+                                alt={file.fileName}
+                                loading="lazy"
+                                className="attachment-thumb"
+                              />
+                            ) : (
+                              <span className="attachment-icon">▤</span>
+                            )}
+                            <span>
+                              <strong>{file.fileName}</strong>
+                              <small>
+                                {formatFileSize(file.sizeBytes)}
+                                {file.uploadedBy
+                                  ? ` · ${file.uploadedBy.fullName}`
+                                  : ""}
+                              </small>
+                            </span>
+                            <span className="attachment-download">↧</span>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
                 <div className="um-form-grid hd-controls">
                   <div className="um-field">
                     <label htmlFor="hd-detail-status">Status</label>
@@ -1285,6 +1335,44 @@ export default function HelpdeskDashboard({
                       value={comment}
                       onChange={event => setComment(event.target.value)}
                     />
+
+                    <div className="hd-comment-files">
+                      <label className="secondary-button attachment-picker">
+                        <span>📎 Attach files</span>
+                        <input
+                          type="file"
+                          multiple
+                          accept={ATTACHMENT_ACCEPT}
+                          onChange={event => {
+                            const selected = Array.from(
+                              event.target.files ?? []
+                            );
+                            setCommentFiles(
+                              selected.slice(0, MAX_ATTACHMENTS_PER_UPLOAD)
+                            );
+                          }}
+                        />
+                      </label>
+                      {commentFiles.map(file => (
+                        <span
+                          className="attachment-chip"
+                          key={`${file.name}-${file.size}`}
+                        >
+                          {file.name} ({formatFileSize(file.size)})
+                          <button
+                            type="button"
+                            aria-label={`Remove ${file.name}`}
+                            onClick={() =>
+                              setCommentFiles(current =>
+                                current.filter(item => item !== file)
+                              )
+                            }
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
 
                     <div className="hd-comment-actions">
                       <label className="hd-checkbox">

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { DM_Serif_Display, Nunito } from "next/font/google";
 import "./globals.css";
 import "./premium.css";
+import NotificationCenter from "@/components/notification-center";
 import PresenceHeartbeat from "@/components/presence-heartbeat";
 import PerformanceGuard from "@/components/performance-guard";
 import TicketTabNotifications from "@/components/ticket-tab-notifications";
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full flex flex-col"><PerformanceGuard /><PresenceHeartbeat />
         <TicketTabNotifications />
+        <NotificationCenter />
         <ThemeProvider>
           <ThemeScope>{children}</ThemeScope>
         </ThemeProvider></body>

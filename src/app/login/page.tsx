@@ -6,7 +6,7 @@ import ThemeToggle from "@/components/theme-toggle";
 import LoginForm from "@/components/login-form";
 
 type Props = {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; reset?: string }>;
 };
 
 const errorMessages: Record<string, string> = {
@@ -125,12 +125,24 @@ async function LoginPageContent({ searchParams }: Props) {
 
           {error && <div className="auth-alert auth-error">{error}</div>}
 
+          {params.reset === "1" && (
+            <div className="auth-alert auth-success">
+              Your password was updated. Sign in with your new password.
+            </div>
+          )}
+
           <Link href="/request" className="auth-public-request">
             <span>Need IT help? Submit a ticket without signing in</span>
             <span className="auth-link-arrow">↗</span>
           </Link>
 
           <LoginForm />
+
+          <div className="auth-forgot-row">
+            <Link href="/forgot-password" className="auth-forgot-link">
+              Forgot your password?
+            </Link>
+          </div>
 
           <div className="auth-divider">
             <span>NEW TO ORBITDESK?</span>

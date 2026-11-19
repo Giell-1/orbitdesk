@@ -8,6 +8,12 @@ import { prisma } from "./prisma";
 import { generateTicketNumber } from "./ticket-number";
 import { TICKET_BRANCHES } from "./ticket-constants";
 import { sendNewTicketNotifications } from "./ticket-email";
+import { notifyHelpdeskTeam } from "./notifications";
+import {
+  collectAttachmentFiles,
+  saveTicketAttachments,
+  validateAttachments,
+} from "./ticket-attachments";
 
 const requiredText = (min: number, max: number) =>
   z.string().trim().min(min).max(max);
@@ -81,6 +87,15 @@ export async function trackPublicTicket(input: unknown) {
         take: 20,
         select: { authorName: true, body: true, createdAt: true },
       },
+      attachments: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          fileName: true,
+          mimeType: true,
+          sizeBytes: true,
+        },
+      },
     },
   });
 
@@ -107,8 +122,21 @@ export async function trackPublicTicket(input: unknown) {
   };
 }
 
-export async function submitPublicTicket(input: unknown) {
-  const parsed = publicTicketSchema.safeParse(input);
+function formText(formData: FormData, key: string) {
+  const value = formData.get(key);
+  return typeof value === "string" ? value : "";
+}
+
+export async function submitPublicTicket(formData: FormData) {
+  const parsed = publicTicketSchema.safeParse({
+    requesterName: formText(formData, "requesterName"),
+    requesterEmail: formText(formData, "requesterEmail"),
+    requesterPhone: formText(formData, "requesterPhone"),
+    departmentId: formText(formData, "departmentId"),
+    branch: formText(formData, "branch"),
+    anydeskAddress: formText(formData, "anydeskAddress"),
+    description: formText(formData, "description"),
+  });
 
   if (!parsed.success) {
     return {
@@ -119,6 +147,17 @@ export async function submitPublicTicket(input: unknown) {
   }
 
   const data = parsed.data;
+
+  const attachmentCheck = validateAttachments(
+    collectAttachmentFiles(formData)
+  );
+
+  if (!attachmentCheck.ok) {
+    return {
+      success: false as const,
+      message: attachmentCheck.message,
+    };
+  }
 
   const department = await prisma.department.findFirst({
     where: { id: data.departmentId, isActive: true },
@@ -182,6 +221,17 @@ export async function submitPublicTicket(input: unknown) {
       revalidatePath("/tickets");
       revalidatePath("/");
 
+      const attachments = await saveTicketAttachments({
+        ticketId: ticket.id,
+        files: attachmentCheck.files,
+      });
+
+      await notifyHelpdeskTeam({
+        title: `New ticket ${ticket.ticketNumber}`,
+        message: `${data.requesterName} · ${data.branch}`,
+        href: "/tickets",
+      });
+
       await sendNewTicketNotifications({
         ticketNumber: ticket.ticketNumber,
         requesterName: data.requesterName,
@@ -198,6 +248,7 @@ export async function submitPublicTicket(input: unknown) {
         ticketId: ticket.id,
         ticketNumber: ticket.ticketNumber,
         submittedAt: ticket.createdAt.toISOString(),
+        attachmentCount: attachments.saved,
       };
     } catch (error) {
       const code = (error as { code?: string }).code;

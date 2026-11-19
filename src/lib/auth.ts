@@ -1,16 +1,13 @@
 import "server-only";
 
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "./prisma";
+import { hashToken, isValidSessionToken } from "./tokens";
 
 const COOKIE_NAME = "orbitdesk_session";
 const SESSION_DAYS = 7;
-
-function hashToken(token: string) {
-  return createHash("sha256").update(token).digest("hex");
-}
 
 export async function createUserSession(userId: string) {
   const token = randomBytes(32).toString("hex");
@@ -42,7 +39,7 @@ export async function getCurrentUser() {
   const cookieStore = await cookies();
   const token = cookieStore.get(COOKIE_NAME)?.value;
 
-  if (!token || !/^[a-f0-9]{64}$/.test(token)) {
+  if (!isValidSessionToken(token)) {
     return null;
   }
 
@@ -85,7 +82,7 @@ export async function clearUserSession() {
   const cookieStore = await cookies();
   const token = cookieStore.get(COOKIE_NAME)?.value;
 
-  if (token && /^[a-f0-9]{64}$/.test(token)) {
+  if (isValidSessionToken(token)) {
     await prisma.authSession.deleteMany({
       where: { tokenHash: hashToken(token) },
     });

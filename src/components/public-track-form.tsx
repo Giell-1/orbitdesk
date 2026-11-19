@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { trackPublicTicket } from "@/lib/public-ticket-actions";
+import { formatFileSize } from "@/lib/attachment-constants";
 
 type TrackedTicket = Extract<
   Awaited<ReturnType<typeof trackPublicTicket>>,
@@ -37,6 +38,7 @@ export default function PublicTrackForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ticket, setTicket] = useState<TrackedTicket | null>(null);
+  const [trackedEmail, setTrackedEmail] = useState("");
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -55,6 +57,7 @@ export default function PublicTrackForm() {
         return;
       }
 
+      setTrackedEmail(email);
       setTicket(result.ticket);
     } catch {
       setError("The ticket could not be looked up. Please try again.");
@@ -180,6 +183,35 @@ export default function PublicTrackForm() {
             <span className="hd-section-label">YOUR REQUEST</span>
             <p>{ticket.description}</p>
           </div>
+
+          {ticket.attachments.length > 0 && (
+            <div className="public-track-updates">
+              <span className="hd-section-label">ATTACHMENTS</span>
+              <ul className="attachment-list">
+                {ticket.attachments.map(file => (
+                  <li key={file.id}>
+                    <a
+                      className="attachment-link"
+                      href={`/api/ticket-attachments/${file.id}?ticket=${encodeURIComponent(
+                        ticket.ticketNumber
+                      )}&email=${encodeURIComponent(trackedEmail)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <span className="attachment-icon">
+                        {file.mimeType.startsWith("image/") ? "▣" : "▤"}
+                      </span>
+                      <span>
+                        <strong>{file.fileName}</strong>
+                        <small>{formatFileSize(file.sizeBytes)}</small>
+                      </span>
+                      <span className="attachment-download">↧</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {ticket.comments.length > 0 && (
             <div className="public-track-updates">

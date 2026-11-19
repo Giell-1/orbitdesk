@@ -69,6 +69,10 @@ async function TicketsContent() {
             </Link>
           )}
 
+          <Link href="/account" className="inventory-secondary-button">
+            Account
+          </Link>
+
           <div className="inventory-user">
             <span className="inventory-user-dot" />
             <span>

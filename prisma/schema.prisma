@@ -143,7 +143,8 @@ model User {
 
   maintenanceRecords Maintenance[] @relation("MaintenanceTechnician")
 
-  sessions AuthSession[]
+  sessions           AuthSession[]
+  passwordResetTokens PasswordResetToken[]
 
   auditLogs     AuditLog[]
   notifications Notification[]
@@ -270,6 +271,9 @@ model Asset {
   @@index([status])
   @@index([location])
   @@index([branch])
+  @@index([archivedAt])
+  @@index([archivedAt, status])
+  @@index([warrantyExpiresAt])
 }
 
 model AssetAssignment {
@@ -372,6 +376,9 @@ model Ticket {
   resolvedAt DateTime?
   closedAt   DateTime?
 
+  // Set when the overdue alert job has notified the helpdesk for this ticket.
+  slaAlertedAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -473,6 +480,7 @@ model AuditLog {
   @@index([module])
   @@index([createdAt])
   @@index([entityType, entityId])
+  @@index([entityType, entityId, createdAt])
 }
 
 // --------------------------------------------------
@@ -486,6 +494,8 @@ model Notification {
 
   title   String
   message String
+  // Optional in-app destination (for example a ticket or asset).
+  href    String?
   readAt  DateTime?
 
   createdAt DateTime @default(now())
@@ -519,6 +529,24 @@ model AuthSession {
   expiresAt  DateTime
   lastUsedAt DateTime?
   createdAt  DateTime  @default(now())
+
+  @@index([userId, expiresAt])
+}
+
+// --------------------------------------------------
+// PASSWORD RECOVERY
+// Single-use, short-lived tokens. Store only the hash.
+// --------------------------------------------------
+
+model PasswordResetToken {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
 
   @@index([userId, expiresAt])
 }
