@@ -63,7 +63,7 @@ export async function sendNewTicketNotifications(ticket: TicketEmailData) {
               ${detailRow("Department", department)}
               ${detailRow("Submitted", submitted)}
             </table>
-            <div style="border-left:3px solid #4ade80;padding:4px 0 4px 14px;color:#22342b;font-size:14px;line-height:1.7;">${description}</div>
+            <div style="border-left:3px solid #0f9b0f;padding:4px 0 4px 14px;color:#22342b;font-size:14px;line-height:1.7;">${description}</div>
             <p style="margin:22px 0 0;">
               <a href="${baseUrl}/tickets" style="display:inline-block;background:#12211a;color:#ffffff;text-decoration:none;padding:11px 18px;border-radius:6px;font-size:13px;">Open the helpdesk queue</a>
             </p>

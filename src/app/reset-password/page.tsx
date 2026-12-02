@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import AuthWireframe from "@/components/auth-wireframe";
 import ThemeToggle from "@/components/theme-toggle";
+import { OrbitLogoMark } from "@/components/orbitdesk-logo";
 import { resetPasswordAction } from "@/lib/account-actions";
 
 export const metadata = {
@@ -18,6 +19,7 @@ const errorMessages: Record<string, string> = {
   expired:
     "That reset link is invalid or has expired. Request a new one to continue.",
   failed: "The password could not be updated. Please try again.",
+  "rate-limit": "Too many reset attempts. Wait a few minutes and try again.",
 };
 
 export default function ResetPasswordPage({ searchParams }: Props) {
@@ -49,7 +51,7 @@ async function ResetPasswordContent({ searchParams }: Props) {
       <section className="workspace-panel">
         <header className="workspace-header">
           <Link href="/login" className="workspace-brand">
-            <span className="workspace-brand-mark">O</span>
+            <span className="workspace-brand-mark"><OrbitLogoMark /></span>
             <span>
               Orbit<strong>Desk</strong>
             </span>

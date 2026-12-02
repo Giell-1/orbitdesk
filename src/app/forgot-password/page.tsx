@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import AuthWireframe from "@/components/auth-wireframe";
 import ThemeToggle from "@/components/theme-toggle";
+import { OrbitLogoMark } from "@/components/orbitdesk-logo";
 import { requestPasswordResetAction } from "@/lib/account-actions";
 
 export const metadata = {
@@ -41,7 +42,7 @@ async function ForgotPasswordContent({ searchParams }: Props) {
       <section className="workspace-panel">
         <header className="workspace-header">
           <Link href="/login" className="workspace-brand">
-            <span className="workspace-brand-mark">O</span>
+            <span className="workspace-brand-mark"><OrbitLogoMark /></span>
             <span>
               Orbit<strong>Desk</strong>
             </span>
@@ -73,6 +74,12 @@ async function ForgotPasswordContent({ searchParams }: Props) {
           {params.error === "invalid" && (
             <div className="auth-alert auth-error">
               Enter a valid email address.
+            </div>
+          )}
+
+          {params.error === "rate-limit" && (
+            <div className="auth-alert auth-error" role="alert">
+              Too many reset requests. Wait a few minutes and try again.
             </div>
           )}
 

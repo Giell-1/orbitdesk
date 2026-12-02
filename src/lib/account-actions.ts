@@ -10,6 +10,7 @@ import { prisma } from "./prisma";
 import { getCurrentUser } from "./auth";
 import { appBaseUrl, escapeHtml, sendEmail } from "./email";
 import { hashToken } from "./tokens";
+import { checkRateLimit, requestKey } from "./rate-limit";
 
 const RESET_TOKEN_MINUTES = 60;
 
@@ -38,6 +39,16 @@ const changeSchema = z
   });
 
 export async function requestPasswordResetAction(formData: FormData) {
+  const limit = checkRateLimit(
+    await requestKey("password-reset-request"),
+    5,
+    60 * 60 * 1000
+  );
+
+  if (!limit.allowed) {
+    redirect("/forgot-password?error=rate-limit");
+  }
+
   const parsed = forgotSchema.safeParse({
     email: formData.get("email"),
   });
@@ -120,6 +131,16 @@ export async function requestPasswordResetAction(formData: FormData) {
 }
 
 export async function resetPasswordAction(formData: FormData) {
+  const limit = checkRateLimit(
+    await requestKey("password-reset-submit"),
+    10,
+    60 * 60 * 1000
+  );
+
+  if (!limit.allowed) {
+    redirect("/reset-password?error=rate-limit");
+  }
+
   const token = String(formData.get("token") ?? "");
 
   const parsed = resetSchema.safeParse({
@@ -186,6 +207,16 @@ export async function resetPasswordAction(formData: FormData) {
 }
 
 export async function changePasswordAction(formData: FormData) {
+  const limit = checkRateLimit(
+    await requestKey("password-change"),
+    10,
+    60 * 60 * 1000
+  );
+
+  if (!limit.allowed) {
+    redirect("/account?error=rate-limit");
+  }
+
   const user = await getCurrentUser();
 
   if (!user) {

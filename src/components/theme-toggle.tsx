@@ -5,33 +5,27 @@ import { useTheme } from "@/components/theme-provider";
 
 export default function ThemeToggle({ className = "" }: { className?: string }) {
   const { theme, setTheme } = useTheme();
+  const nextMode = theme === "dark" ? "light" : "dark";
 
   return (
-    <div
+    <button
+      type="button"
       className={`theme-mode-switch ${className}`.trim()}
-      role="group"
-      aria-label="Appearance mode"
+      onClick={() => setTheme(nextMode)}
+      title={`Switch to ${nextMode} mode`}
+      aria-label={`Switch to ${nextMode} mode`}
+      aria-pressed={theme === "light"}
+      data-theme-mode={theme}
+      data-tooltip={`Switch to ${nextMode} mode`}
     >
-      <button
-        type="button"
-        className={`theme-mode-button ${theme === "dark" ? "active" : ""}`}
-        aria-pressed={theme === "dark"}
-        onClick={() => setTheme("dark")}
-        title="Dark mode"
-      >
-        <OdIcon name="moon" size={14} />
-        <small>Dark</small>
-      </button>
-      <button
-        type="button"
-        className={`theme-mode-button ${theme === "light" ? "active" : ""}`}
-        aria-pressed={theme === "light"}
-        onClick={() => setTheme("light")}
-        title="Light mode"
-      >
-        <OdIcon name="sun" size={14} />
-        <small>Light</small>
-      </button>
-    </div>
+      <span className="od-theme-icon-stack" aria-hidden="true">
+        <span className="od-theme-icon od-theme-icon-sun">
+          <OdIcon name="sun" size={17} />
+        </span>
+        <span className="od-theme-icon od-theme-icon-moon">
+          <OdIcon name="moon" size={17} />
+        </span>
+      </span>
+    </button>
   );
 }

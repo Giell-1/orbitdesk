@@ -81,6 +81,7 @@ const reportSchema = z.object({
   to: z.string().trim().optional(),
 });
 
+
 const reportStatusLabels: Record<string, string> = {
   OPEN: "Pending",
   ASSIGNED: "In Progress",
@@ -122,7 +123,8 @@ export async function getTicketWorkspaceData() {
   await requireHelpdeskAccess();
   const slaHours = await getTicketSlaHours();
 
-  const [tickets, technicians, departments, overdue] = await Promise.all([
+  const [tickets, technicians, departments, total, grouped, overdue, urgent] =
+    await Promise.all([
     prisma.ticket.findMany({
       orderBy: { createdAt: "desc" },
       take: 250,
@@ -148,6 +150,11 @@ export async function getTicketWorkspaceData() {
           select: { id: true, fullName: true, helpdeskRole: true },
         },
         department: { select: { id: true, name: true } },
+        comments: {
+          orderBy: { createdAt: "asc" },
+          take: 1,
+          select: { createdAt: true },
+        },
         _count: { select: { comments: true, attachments: true } },
       },
     }),
@@ -170,10 +177,21 @@ export async function getTicketWorkspaceData() {
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
+    prisma.ticket.count(),
+    prisma.ticket.groupBy({
+      by: ["status"],
+      _count: { _all: true },
+    }),
     prisma.ticket.count({
       where: {
         status: { notIn: ["RESOLVED", "CLOSED"] },
         createdAt: { lt: slaCutoff(slaHours) },
+      },
+    }),
+    prisma.ticket.count({
+      where: {
+        priority: "URGENT",
+        status: { notIn: ["RESOLVED", "CLOSED"] },
       },
     }),
   ]);
@@ -187,8 +205,8 @@ export async function getTicketWorkspaceData() {
     CLOSED: 0,
   } as Record<(typeof TICKET_STATUSES)[number], number>;
 
-  for (const ticket of tickets) {
-    byStatus[ticket.status] += 1;
+  for (const group of grouped) {
+    byStatus[group.status] = group._count._all;
   }
 
   return {
@@ -197,7 +215,8 @@ export async function getTicketWorkspaceData() {
     departments,
     slaHours,
     stats: {
-      total: tickets.length,
+      total,
+      loaded: tickets.length,
       overdue,
       ...byStatus,
       active:
@@ -205,12 +224,7 @@ export async function getTicketWorkspaceData() {
         byStatus.ASSIGNED +
         byStatus.IN_PROGRESS +
         byStatus.PENDING,
-      urgent: tickets.filter(
-        ticket =>
-          ticket.priority === "URGENT" &&
-          ticket.status !== "RESOLVED" &&
-          ticket.status !== "CLOSED"
-      ).length,
+      urgent,
     },
   };
 }
@@ -219,7 +233,7 @@ export async function getTicketSummary() {
   await requireHelpdeskAccess();
   const slaHours = await getTicketSlaHours();
 
-  const [grouped, total, urgent, overdue, recent] = await Promise.all([
+  const [grouped, total, urgent, overdue, recent, responseAggregate] = await Promise.all([
     prisma.ticket.groupBy({
       by: ["status"],
       _count: { _all: true },
@@ -253,7 +267,40 @@ export async function getTicketSummary() {
         createdAt: true,
       },
     }),
+    prisma.$queryRaw<
+      Array<{
+        avg_response_hours: number | null;
+        resolved_count: number;
+        within_sla: number;
+      }>
+    >`
+      SELECT
+        ROUND(
+          (AVG(EXTRACT(EPOCH FROM (c.first_comment - t."createdAt"))) / 3600)::numeric,
+          1
+        )::float8 AS avg_response_hours,
+        COUNT(*) FILTER (WHERE t."resolvedAt" IS NOT NULL)::int AS resolved_count,
+        COUNT(*) FILTER (
+          WHERE t."resolvedAt" IS NOT NULL
+            AND EXTRACT(EPOCH FROM (t."resolvedAt" - t."createdAt")) <= ${slaHours * 3600}
+        )::int AS within_sla
+      FROM "Ticket" t
+      LEFT JOIN LATERAL (
+        SELECT MIN(tc."createdAt") AS first_comment
+        FROM "TicketComment" tc
+        WHERE tc."ticketId" = t.id
+      ) c ON true
+    `,
   ]);
+
+  const responseStats = responseAggregate[0];
+  const resolvedCount = responseStats?.resolved_count ?? 0;
+  const resolvedWithinSla = responseStats?.within_sla ?? 0;
+  const avgResponseHours = responseStats?.avg_response_hours ?? null;
+  const slaMetPercent =
+    resolvedCount > 0
+      ? Math.round((resolvedWithinSla / resolvedCount) * 100)
+      : null;
 
   const byStatus = {
     OPEN: 0,
@@ -273,6 +320,8 @@ export async function getTicketSummary() {
     urgent,
     overdue,
     slaHours,
+    avgResponseHours,
+    slaMetPercent,
     byStatus,
     active:
       byStatus.OPEN +

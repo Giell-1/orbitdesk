@@ -38,7 +38,6 @@ export default function PublicTrackForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ticket, setTicket] = useState<TrackedTicket | null>(null);
-  const [trackedEmail, setTrackedEmail] = useState("");
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -57,7 +56,6 @@ export default function PublicTrackForm() {
         return;
       }
 
-      setTrackedEmail(email);
       setTicket(result.ticket);
     } catch {
       setError("The ticket could not be looked up. Please try again.");
@@ -111,7 +109,7 @@ export default function PublicTrackForm() {
       </form>
 
       {error && (
-        <div className="hd-alert hd-alert-error public-track-alert">
+        <div className="hd-alert hd-alert-error public-track-alert" role="alert">
           <span>!</span>
           <span>{error}</span>
           <button
@@ -192,9 +190,9 @@ export default function PublicTrackForm() {
                   <li key={file.id}>
                     <a
                       className="attachment-link"
-                      href={`/api/ticket-attachments/${file.id}?ticket=${encodeURIComponent(
-                        ticket.ticketNumber
-                      )}&email=${encodeURIComponent(trackedEmail)}`}
+                      href={`/api/ticket-attachments/${file.id}?token=${encodeURIComponent(
+                        file.downloadToken
+                      )}`}
                       target="_blank"
                       rel="noreferrer"
                     >

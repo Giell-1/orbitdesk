@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 
 export type Theme = "dark" | "light";
 
@@ -38,6 +39,22 @@ function applyTheme(theme: Theme) {
   root.style.colorScheme = theme;
 }
 
+/** Used only when the user has never made an explicit choice. */
+function systemTheme(): Theme {
+  if (typeof window === "undefined" || !window.matchMedia) return "dark";
+  return window.matchMedia("(prefers-color-scheme: light)").matches
+    ? "light"
+    : "dark";
+}
+
+function storedTheme(): string | null {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 function persistTheme(theme: Theme) {
   try {
     window.localStorage.setItem(STORAGE_KEY, theme);
@@ -47,16 +64,103 @@ function persistTheme(theme: Theme) {
   document.cookie = `${COOKIE_KEY}=${theme}; path=/; max-age=${COOKIE_MAX_AGE}; samesite=lax`;
 }
 
+/** Slow colour morph between palettes. Keep in sync with redesign.css. */
+const THEME_TRANSITION_CLASS = "od-theme-transition";
+const THEME_TRANSITION_MS = 1200;
+let themeTransitionTimer: number | null = null;
+
+function prefersReducedMotion() {
+  return Boolean(
+    typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+/** Fallback fade for browsers without the View Transitions API. */
+function beginThemeTransition() {
+  if (typeof document === "undefined" || typeof window === "undefined") return;
+  if (prefersReducedMotion()) return;
+
+  const root = document.documentElement;
+  root.classList.add(THEME_TRANSITION_CLASS);
+  if (themeTransitionTimer !== null) window.clearTimeout(themeTransitionTimer);
+  themeTransitionTimer = window.setTimeout(() => {
+    root.classList.remove(THEME_TRANSITION_CLASS);
+    themeTransitionTimer = null;
+  }, THEME_TRANSITION_MS);
+}
+
+type ThemeViewTransition = {
+  finished: Promise<void>;
+  skipTransition: () => void;
+};
+
+let runningThemeTransition: ThemeViewTransition | null = null;
+
+/**
+ * Switches the palette with one slow dissolve.
+ *
+ * Surfaces such as the shell backdrop, sidebar and buttons are painted with
+ * gradients, which CSS cannot interpolate — a longer per-property fade would
+ * make those areas snap while solid colours eased. A root view transition
+ * cross-fades the whole rendered interface instead, so every element morphs
+ * together and the new palette is only painted once.
+ */
+function switchTheme(apply: () => void) {
+  if (typeof document === "undefined" || typeof window === "undefined") {
+    apply();
+    return;
+  }
+
+  if (prefersReducedMotion()) {
+    apply();
+    return;
+  }
+
+  const doc = document as Document & {
+    startViewTransition?: (callback: () => void) => ThemeViewTransition;
+  };
+
+  if (typeof doc.startViewTransition !== "function" || doc.visibilityState !== "visible") {
+    beginThemeTransition();
+    apply();
+    return;
+  }
+
+  try {
+    // A toggle during the morph supersedes it instead of stacking snapshots.
+    runningThemeTransition?.skipTransition();
+    const transition = doc.startViewTransition(() => {
+      // The new palette has to be committed before the browser captures it.
+      flushSync(apply);
+    });
+    runningThemeTransition = transition;
+    transition.finished.finally(() => {
+      if (runningThemeTransition === transition) runningThemeTransition = null;
+    });
+  } catch {
+    beginThemeTransition();
+    apply();
+  }
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>("dark");
   const [ready, setReady] = useState(false);
   const defaultRef = useRef<Theme | null>(null);
 
-  const setTheme = useCallback((next: Theme) => {
+  const commitTheme = useCallback((next: Theme) => {
     setThemeState(next);
     applyTheme(next);
     persistTheme(next);
   }, []);
+
+  const setTheme = useCallback(
+    (next: Theme) => {
+      switchTheme(() => commitTheme(next));
+    },
+    [commitTheme]
+  );
 
   const toggleTheme = useCallback(() => {
     setTheme(theme === "dark" ? "light" : "dark");
@@ -71,8 +175,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } catch {
       stored = null;
     }
-    if (!isTheme(stored)) setTheme(next);
-  }, [setTheme]);
+    if (!isTheme(stored)) commitTheme(next);
+  }, [commitTheme]);
 
   useEffect(() => {
     let stored: string | null = null;
@@ -84,7 +188,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
     const initial = isTheme(stored)
       ? stored
-      : defaultRef.current ?? (isTheme(document.documentElement.dataset.theme) ? (document.documentElement.dataset.theme as Theme) : "dark");
+      : defaultRef.current ?? (isTheme(document.documentElement.dataset.theme) ? (document.documentElement.dataset.theme as Theme) : systemTheme());
 
     setThemeState(initial);
     applyTheme(initial);
@@ -96,6 +200,21 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     applyTheme(theme);
     persistTheme(theme);
   }, [ready, theme]);
+
+  // Follow the operating-system preference live, but never override a saved
+  // choice: once the user toggles, localStorage owns the theme.
+  useEffect(() => {
+    if (!window.matchMedia) return;
+    const media = window.matchMedia("(prefers-color-scheme: light)");
+    const onSystemChange = (event: MediaQueryListEvent) => {
+      if (isTheme(storedTheme())) return;
+      const next: Theme = event.matches ? "light" : "dark";
+      setThemeState(next);
+      applyTheme(next);
+    };
+    media.addEventListener("change", onSystemChange);
+    return () => media.removeEventListener("change", onSystemChange);
+  }, []);
 
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {

@@ -1,0 +1,171 @@
+/* ==========================================================================
+   ORBITDESK — ANIMATION & MICRO-INTERACTION SYSTEM (Batch 07)
+   CSS-first. Respects prefers-reduced-motion. No layout shift.
+   ========================================================================== */
+
+/* ---------- Page entrance ---------- */
+.od-page-enter {
+  animation: od-page-enter var(--od-dur-slow, 320ms) var(--od-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+@keyframes od-page-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- Staggered entrance (reuse .od-rise) ---------- */
+.od-rise {
+  animation: od-rise var(--od-dur-slow, 320ms) var(--od-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+
+@keyframes od-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- Card hover depth ---------- */
+.glass-card,
+.od-glass,
+.od-glass-strong,
+.od-glass-subtle {
+  transition: transform var(--od-dur-base, 200ms) var(--od-ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+              box-shadow var(--od-dur-base, 200ms) var(--od-ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+              border-color var(--od-dur-base, 200ms) ease,
+              background var(--od-dur-base, 200ms) ease;
+}
+
+.glass-card:hover,
+.od-glass:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--od-shadow-lg, 0 24px 60px -32px rgba(0, 0, 0, 0.85));
+}
+
+/* ---------- Button press ---------- */
+button,
+.od-qa-item,
+.inventory-secondary-button,
+.inventory-logout {
+  transition: transform var(--od-dur-fast, 120ms) var(--od-ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+              filter var(--od-dur-fast, 120ms) ease,
+              box-shadow var(--od-dur-fast, 120ms) ease;
+}
+
+button:active:not(:disabled),
+.od-qa-item:active {
+  transform: scale(0.97);
+}
+
+/* ---------- Modal entrance/exit ---------- */
+.modal-overlay,
+.drawer-overlay {
+  animation: od-fade-in var(--od-dur-base, 200ms) ease both;
+}
+
+.modal-panel,
+.drawer-panel {
+  animation: od-modal-in var(--od-dur-slow, 320ms) var(--od-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
+}
+
+@keyframes od-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes od-modal-in {
+  from { opacity: 0; transform: scale(0.96) translateY(8px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* ---------- Dropdown ---------- */
+.dropdown,
+.popover-panel,
+.menu-panel {
+  animation: od-dropdown-in var(--od-dur-fast, 120ms) var(--od-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  transform-origin: top center;
+}
+
+@keyframes od-dropdown-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ---------- Notification toast ---------- */
+.od-toast,
+.notification,
+.toast {
+  animation: od-toast-in var(--od-dur-base, 200ms) var(--od-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
+}
+
+@keyframes od-toast-in {
+  from { opacity: 0; transform: translateX(24px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+/* ---------- Chart rendering ---------- */
+.od-chart-line {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation: od-chart-draw 1.2s var(--od-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) forwards;
+}
+
+@keyframes od-chart-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+.od-chart-bar {
+  transform-origin: bottom;
+  animation: od-bar-grow var(--od-dur-slow, 320ms) var(--od-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+
+@keyframes od-bar-grow {
+  from { transform: scaleY(0); opacity: 0; }
+  to   { transform: scaleY(1); opacity: 1; }
+}
+
+/* ---------- Sidebar active indicator glide ---------- */
+.sidebar .nav-pill {
+  transition: top var(--od-dur-base, 200ms) var(--od-ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+              height var(--od-dur-base, 200ms) var(--od-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+/* ---------- Theme morph fallback (non-view-transition browsers) ---------- */
+html.od-theme-transition,
+html.od-theme-transition body,
+html.od-theme-transition .app-root {
+  transition: background-color var(--od-dur-slower, 500ms) ease,
+              color var(--od-dur-slower, 500ms) ease,
+              border-color var(--od-dur-slower, 500ms) ease,
+              box-shadow var(--od-dur-slower, 500ms) ease;
+}
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .od-page-enter,
+  .od-rise,
+  .modal-overlay,
+  .modal-panel,
+  .drawer-overlay,
+  .drawer-panel,
+  .dropdown,
+  .popover-panel,
+  .menu-panel,
+  .od-toast,
+  .notification,
+  .toast,
+  .od-chart-line,
+  .od-chart-bar {
+    animation: none !important;
+  }
+
+  .glass-card:hover,
+  .od-glass:hover {
+    transform: none !important;
+  }
+
+  button:active:not(:disabled),
+  .od-qa-item:active {
+    transform: none !important;
+  }
+}

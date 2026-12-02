@@ -83,6 +83,8 @@ export async function updateManagedUser(input: unknown) {
       accountStatus: true,
       assetRole: true,
       helpdeskRole: true,
+      approvedAt: true,
+      approvedById: true,
     },
   });
 
@@ -106,6 +108,17 @@ export async function updateManagedUser(input: unknown) {
     };
   }
 
+  if (
+    data.accountStatus === "PENDING" &&
+    (data.assetRole || data.helpdeskRole)
+  ) {
+    return {
+      success: false,
+      message:
+        "A pending account cannot have module access. Set the status to Approved before assigning roles.",
+    };
+  }
+
   const assetRole =
     data.accountStatus === "REJECTED" ? null : data.assetRole;
 
@@ -121,9 +134,15 @@ export async function updateManagedUser(input: unknown) {
           assetRole,
           helpdeskRole,
           approvedById:
-            data.accountStatus === "APPROVED" ? administrator.id : null,
+            data.accountStatus === "APPROVED"
+              ? target.approvedAt
+                ? target.approvedById
+                : administrator.id
+              : null,
           approvedAt:
-            data.accountStatus === "APPROVED" ? new Date() : null,
+            data.accountStatus === "APPROVED"
+              ? target.approvedAt ?? new Date()
+              : null,
         },
       }),
 

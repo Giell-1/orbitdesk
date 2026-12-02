@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getPublicTicketOptions } from "@/lib/public-ticket-actions";
 import AuthWireframe from "@/components/auth-wireframe";
 import ThemeToggle from "@/components/theme-toggle";
+import { OrbitLogoMark } from "@/components/orbitdesk-logo";
 import PublicTicketForm from "@/components/public-ticket-form";
 
 export const metadata = {
@@ -37,7 +38,7 @@ async function PublicRequestContent() {
       <section className="workspace-panel">
         <header className="workspace-header">
           <Link href="/request" className="workspace-brand">
-            <span className="workspace-brand-mark">O</span>
+            <span className="workspace-brand-mark"><OrbitLogoMark /></span>
             <span>
               Orbit<strong>Desk</strong>
             </span>

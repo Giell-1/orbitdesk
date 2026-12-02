@@ -4,12 +4,17 @@ import { prisma } from "@/lib/prisma";
 import { getTicketSummary } from "@/lib/ticket-actions";
 import { getSettings } from "@/lib/settings-actions";
 import AdminDashboard from "@/components/admin-dashboard";
+import { pageForView, type AdminPage } from "@/lib/admin-views";
 
 export const metadata = {
   title: "OrbitDesk | Administrator Dashboard",
 };
 
-export default function Home() {
+type Props = {
+  searchParams: Promise<{ view?: string }>;
+};
+
+export default function Home({ searchParams }: Props) {
   return (
     <Suspense
       fallback={
@@ -20,16 +25,21 @@ export default function Home() {
         </main>
       }
     >
-      <AdminHomeContent />
+      <ViewResolver searchParams={searchParams} />
     </Suspense>
   );
+}
+
+async function ViewResolver({ searchParams }: Props) {
+  const params = await searchParams;
+  return <AdminHomeContent initialPage={pageForView(params.view)} />;
 }
 
 function dayKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-async function AdminHomeContent() {
+async function AdminHomeContent({ initialPage }: { initialPage: AdminPage }) {
   const administrator = await requireAdministrator();
 
   const activeAssets = { archivedAt: null };
@@ -133,6 +143,7 @@ async function AdminHomeContent() {
   return (
     <AdminDashboard
       adminName={administrator.fullName}
+      initialPage={initialPage}
       defaultTheme={settings.defaultTheme}
       greeting={greeting}
       assetStats={assetStats}
@@ -143,6 +154,8 @@ async function AdminHomeContent() {
         overdue: helpdesk.overdue,
         resolved: helpdesk.byStatus.RESOLVED + helpdesk.byStatus.CLOSED,
         slaHours: helpdesk.slaHours,
+        avgResponseHours: helpdesk.avgResponseHours,
+        slaMetPercent: helpdesk.slaMetPercent,
       }}
       maintenanceStats={{ active: activeMaintenance }}
       recentTickets={helpdesk.recent}

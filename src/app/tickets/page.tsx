@@ -5,6 +5,7 @@ import { getCurrentUser, requireHelpdeskAccess } from "@/lib/auth";
 import { logoutAction } from "@/lib/auth-actions";
 import AmbientNetwork from "@/components/ambient-network";
 import ThemeToggle from "@/components/theme-toggle";
+import { OrbitLogoMark } from "@/components/orbitdesk-logo";
 import HelpdeskDashboard from "@/components/helpdesk-dashboard";
 
 export const metadata = {
@@ -55,7 +56,7 @@ async function TicketsContent() {
       <AmbientNetwork />
       <header className="inventory-topbar">
         <Link href={isSuperAdmin ? "/" : "/tickets"} className="inventory-brand">
-          <span className="inventory-brand-mark">O</span>
+          <span className="inventory-brand-mark"><OrbitLogoMark /></span>
           <span>
             Orbit<strong>Desk</strong>
           </span>

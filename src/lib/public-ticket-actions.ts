@@ -14,6 +14,8 @@ import {
   saveTicketAttachments,
   validateAttachments,
 } from "./ticket-attachments";
+import { checkRateLimit, requestKey } from "./rate-limit";
+import { signAttachmentToken } from "./attachment-tokens";
 
 const requiredText = (min: number, max: number) =>
   z.string().trim().min(min).max(max);
@@ -57,6 +59,19 @@ export async function getPublicTicketOptions() {
 }
 
 export async function trackPublicTicket(input: unknown) {
+  const limit = checkRateLimit(
+    await requestKey("public-ticket-track"),
+    30,
+    10 * 60 * 1000
+  );
+
+  if (!limit.allowed) {
+    return {
+      success: false as const,
+      message: "Too many lookups. Wait a few minutes and try again.",
+    };
+  }
+
   const parsed = trackingSchema.safeParse(input);
 
   if (!parsed.success) {
@@ -118,6 +133,10 @@ export async function trackPublicTicket(input: unknown) {
         ...comment,
         createdAt: comment.createdAt.toISOString(),
       })),
+      attachments: ticket.attachments.map(file => ({
+        ...file,
+        downloadToken: signAttachmentToken(file.id),
+      })),
     },
   };
 }
@@ -128,6 +147,19 @@ function formText(formData: FormData, key: string) {
 }
 
 export async function submitPublicTicket(formData: FormData) {
+  const limit = checkRateLimit(
+    await requestKey("public-ticket-submit"),
+    8,
+    60 * 60 * 1000
+  );
+
+  if (!limit.allowed) {
+    return {
+      success: false as const,
+      message: "Too many ticket submissions. Wait a few minutes and try again.",
+    };
+  }
+
   const parsed = publicTicketSchema.safeParse({
     requesterName: formText(formData, "requesterName"),
     requesterEmail: formText(formData, "requesterEmail"),

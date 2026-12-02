@@ -5,13 +5,18 @@ import { heartbeatSession } from "@/lib/presence-actions";
 
 export default function PresenceHeartbeat() {
   useEffect(() => {
-    void heartbeatSession();
+    const beat = () => {
+      if (!document.hidden) void heartbeatSession();
+    };
 
-    const timer = window.setInterval(() => {
-      void heartbeatSession();
-    }, 30_000);
+    beat();
+    const timer = window.setInterval(beat, 30_000);
+    document.addEventListener("visibilitychange", beat);
 
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", beat);
+    };
   }, []);
 
   return null;

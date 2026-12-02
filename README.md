@@ -44,6 +44,7 @@ approve them and assign asset/helpdesk roles.
 | `TICKET_EMAIL_FROM` | no | From address for outgoing email |
 | `TICKET_ATTACHMENT_DIR` | no | Attachment storage root (default `./storage/ticket-attachments`) |
 | `CRON_SECRET` | no | Bearer secret for the SLA alert endpoint |
+| `ATTACHMENT_SIGNING_SECRET` | production | Signs short-lived public attachment links |
 
 Without `RESEND_API_KEY`, email is skipped. The password reset page prints a
 development-only reset link when email delivery is unavailable.
@@ -107,6 +108,8 @@ configured.
 Attachments are stored on the local filesystem under `TICKET_ATTACHMENT_DIR`.
 Files are limited to 3 per upload and 5 MB each, with an allowlist of image,
 PDF, text, CSV, ZIP, DOCX and XLSX types. Downloads are restricted to helpdesk
-staff, or to the requester who supplies the matching ticket reference and email.
+staff, or to the requester holding a short-lived, signed link issued by a
+successful public ticket lookup. Set `ATTACHMENT_SIGNING_SECRET` in production;
+without it, links are signed with a process-local secret and expire on restart.
 For multi-instance deployments, point `TICKET_ATTACHMENT_DIR` at shared storage
 or swap the adapter in `src/lib/ticket-attachments.ts` for object storage.

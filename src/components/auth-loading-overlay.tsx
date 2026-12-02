@@ -1,4 +1,7 @@
-import Image from "next/image";
+"use client";
+
+import { createPortal } from "react-dom";
+import { OrbitLogoMark } from "@/components/orbitdesk-logo";
 
 type Props = {
   title: string;
@@ -6,7 +9,13 @@ type Props = {
 };
 
 export default function AuthLoadingOverlay({ title, description }: Props) {
-  return (
+  // The overlay only mounts after a client-side submit, so `document` is
+  // always available here. Portalling to <body> keeps the fixed overlay
+  // out of the auth card, whose backdrop-filter would otherwise become its
+  // containing block.
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <div className="auth-loading-overlay auth-loading-overlay-v2" role="status" aria-live="polite">
       <div className="auth-loading-grid" />
 
@@ -17,13 +26,7 @@ export default function AuthLoadingOverlay({ title, description }: Props) {
           <div className="auth-loader-ring auth-loader-ring-three" />
 
           <div className="auth-loader-logo">
-            <Image
-              src="/orbitdesk-logo.png"
-              alt="OrbitDesk"
-              width={845}
-              height={520}
-              priority
-            />
+            <OrbitLogoMark size={62} />
           </div>
 
           <span className="auth-loader-particle auth-particle-one" />
@@ -53,6 +56,7 @@ export default function AuthLoadingOverlay({ title, description }: Props) {
           ORBITDESK <span>•</span> ICT SUPPORT SYSTEM
         </div>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }

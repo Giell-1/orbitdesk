@@ -3,24 +3,23 @@
 import "server-only";
 
 import bcrypt from "bcryptjs";
-import { z } from "zod";
 import { redirect } from "next/navigation";
 import { prisma } from "./prisma";
 import { createUserSession, clearUserSession } from "./auth";
-
-const registrationSchema = z.object({
-  fullName: z.string().trim().min(2).max(100),
-  email: z.string().trim().email().max(190),
-  password: z.string().min(12).max(72),
-  confirmPassword: z.string().min(12).max(72),
-});
-
-const loginSchema = z.object({
-  email: z.string().trim().email().max(190),
-  password: z.string().min(1).max(72),
-});
+import { checkRateLimit, requestKey } from "./rate-limit";
+import { loginSchema, registrationSchema } from "./auth-schemas";
 
 export async function registerAction(formData: FormData) {
+  const limit = checkRateLimit(
+    await requestKey("register"),
+    5,
+    60 * 60 * 1000
+  );
+
+  if (!limit.allowed) {
+    redirect("/register?error=rate-limit");
+  }
+
   const parsed = registrationSchema.safeParse({
     fullName: formData.get("fullName"),
     email: formData.get("email"),
@@ -62,6 +61,17 @@ export async function registerAction(formData: FormData) {
 }
 
 export async function loginAction(formData: FormData) {
+  const remember = formData.get("remember") === "on";
+  const limit = checkRateLimit(
+    await requestKey("login"),
+    30,
+    10 * 60 * 1000
+  );
+
+  if (!limit.allowed) {
+    redirect("/login?error=rate-limit");
+  }
+
   const parsed = loginSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
@@ -115,7 +125,7 @@ export async function loginAction(formData: FormData) {
     data: { lastLoginAt: new Date() },
   });
 
-  await createUserSession(user.id);
+  await createUserSession(user.id, remember);
 
   if (user.systemRole === "SUPER_ADMIN") {
     redirect("/");

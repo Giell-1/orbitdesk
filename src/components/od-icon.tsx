@@ -15,6 +15,7 @@ type IconName =
   | "search"
   | "bell"
   | "menu"
+  | "panel"
   | "chevronLeft"
   | "logout"
   | "sun"
@@ -23,7 +24,9 @@ type IconName =
   | "close"
   | "refresh"
   | "download"
-  | "plus";
+  | "plus"
+  | "mail"
+  | "lock";
 
 const paths: Record<IconName, React.ReactNode> = {
   dashboard: (
@@ -110,6 +113,13 @@ const paths: Record<IconName, React.ReactNode> = {
     </>
   ),
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  panel: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <path d="M9.5 4v16" />
+      <path d="m16 9.5-2.5 2.5 2.5 2.5" opacity=".7" />
+    </>
+  ),
   chevronLeft: <path d="m14 6-6 6 6 6" />,
   logout: (
     <>
@@ -145,6 +155,18 @@ const paths: Record<IconName, React.ReactNode> = {
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
+  mail: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+      <path d="m3.5 7 8.5 6 8.5-6" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x="4.5" y="10" width="15" height="10" rx="2.5" />
+      <path d="M8 10V7.5a4 4 0 0 1 8 0V10" />
+    </>
+  ),
 };
 
 export default function Icon({

@@ -159,7 +159,7 @@ export default function AuditHistoryDashboard() {
     return (
       <div className="inventory-empty embedded-inventory-state">
         <span>◷</span>
-        <h3>Loading Audit History</h3>
+        <h3>Loading Logs</h3>
         <p>Retrieving recorded system activity.</p>
       </div>
     );
@@ -169,7 +169,7 @@ export default function AuditHistoryDashboard() {
     return (
       <div className="inventory-empty embedded-inventory-state">
         <span>!</span>
-        <h3>Unable to load audit history</h3>
+        <h3>Unable to load logs</h3>
         <p>{error}</p>
         <button
           type="button"
@@ -185,14 +185,14 @@ export default function AuditHistoryDashboard() {
   if (!data || !pagination) return null;
 
   return (
-    <section className="audit-page" aria-label="Audit History">
+    <section className="audit-page" aria-label="Logs">
       <div className="inventory-heading embedded-inventory-heading">
         <div>
           <div className="inventory-eyebrow">
-            ORBITDESK / GOVERNANCE / AUDIT HISTORY
+            ORBITDESK / GOVERNANCE / LOGS
           </div>
           <h1>
-            Audit <span>History</span>
+            System <span>Logs</span>
           </h1>
           <p>
             A chronological record of helpdesk, inventory, maintenance, and

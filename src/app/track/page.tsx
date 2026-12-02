@@ -1,6 +1,7 @@
 import Link from "next/link";
 import AuthWireframe from "@/components/auth-wireframe";
 import ThemeToggle from "@/components/theme-toggle";
+import { OrbitLogoMark } from "@/components/orbitdesk-logo";
 import PublicTrackForm from "@/components/public-track-form";
 
 export const metadata = {
@@ -16,7 +17,7 @@ export default function TrackTicketPage() {
       <section className="workspace-panel">
         <header className="workspace-header">
           <Link href="/request" className="workspace-brand">
-            <span className="workspace-brand-mark">O</span>
+            <span className="workspace-brand-mark"><OrbitLogoMark /></span>
             <span>
               Orbit<strong>Desk</strong>
             </span>

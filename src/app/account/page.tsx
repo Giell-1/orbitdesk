@@ -6,6 +6,7 @@ import { changePasswordAction } from "@/lib/account-actions";
 import { prisma } from "@/lib/prisma";
 import AmbientNetwork from "@/components/ambient-network";
 import ThemeToggle from "@/components/theme-toggle";
+import { OrbitLogoMark } from "@/components/orbitdesk-logo";
 
 export const metadata = {
   title: "OrbitDesk | My Account",
@@ -31,6 +32,7 @@ const errors: Record<string, string> = {
   mismatch: "The new passwords do not match.",
   current: "Your current password is incorrect.",
   same: "The new password must be different from your current password.",
+  "rate-limit": "Too many password changes. Wait a few minutes and try again.",
 };
 
 export default function AccountPage({ searchParams }: Props) {
@@ -85,7 +87,7 @@ async function AccountContent({ searchParams }: Props) {
           href={isSuperAdmin ? "/" : "/workspace"}
           className="inventory-brand"
         >
-          <span className="inventory-brand-mark">O</span>
+          <span className="inventory-brand-mark"><OrbitLogoMark /></span>
           <span>
             Orbit<strong>Desk</strong>
           </span>

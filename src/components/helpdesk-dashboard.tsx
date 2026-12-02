@@ -16,6 +16,7 @@ import {
   formatFileSize,
 } from "@/lib/attachment-constants";
 import { isPastSla } from "@/lib/ticket-sla";
+import { useNow } from "@/lib/use-now";
 
 type WorkspaceData = Awaited<ReturnType<typeof getTicketWorkspaceData>>;
 type TicketDetail = NonNullable<Awaited<ReturnType<typeof getTicketDetail>>>;
@@ -103,6 +104,21 @@ function formatDate(value: Date | string | null | undefined) {
   return value ? new Date(value).toLocaleString() : "—";
 }
 
+const HOUR_MS = 60 * 60 * 1000;
+
+function hoursBetween(from: Date | string, to: Date | string | number) {
+  return Math.max(
+    0,
+    (new Date(to).getTime() - new Date(from).getTime()) / HOUR_MS
+  );
+}
+
+function formatHours(hours: number) {
+  if (hours < 1) return "<1h";
+  if (hours < 10) return `${Math.round(hours * 10) / 10}h`;
+  return `${Math.round(hours)}h`;
+}
+
 function ticketSummary(
   title: string | null,
   description: string,
@@ -121,6 +137,7 @@ export default function HelpdeskDashboard({
 }) {
   const [data, setData] = useState<WorkspaceData | null>(null);
   const [loading, setLoading] = useState(true);
+  const now = useNow();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ACTIVE");
   const [priorityFilter, setPriorityFilter] = useState("ALL");
@@ -190,7 +207,7 @@ export default function HelpdeskDashboard({
     }, 0);
 
     const timer = window.setInterval(() => {
-      void refresh(false);
+      if (!document.hidden) void refresh(false);
     }, 30000);
 
     return () => {
@@ -520,7 +537,10 @@ export default function HelpdeskDashboard({
       </div>
 
       {feedback && (
-        <div className={`hd-alert hd-alert-${feedback.type}`}>
+        <div
+          className={`hd-alert hd-alert-${feedback.type}`}
+          role={feedback.type === "error" ? "alert" : "status"}
+        >
           <span>{feedback.type === "success" ? "✓" : "!"}</span>
           <span>{feedback.message}</span>
           <button
@@ -574,7 +594,11 @@ export default function HelpdeskDashboard({
           <div>
             <h2 className="card-title">Ticket Queue</h2>
             <div className="card-caption">
-              {filteredTickets.length} of {tickets.length} tickets shown.
+              {filteredTickets.length} of {stats?.total ?? tickets.length} tickets
+              shown{stats && stats.total > stats.loaded
+                ? ` (latest ${stats.loaded} loaded)`
+                : ""}
+              .
             </div>
           </div>
         </div>
@@ -654,6 +678,7 @@ export default function HelpdeskDashboard({
                   <th>CATEGORY</th>
                   <th>PRIORITY</th>
                   <th>STATUS</th>
+                  <th>FIRST RESPONSE</th>
                   <th>ASSIGNEE</th>
                   <th>UPDATED</th>
                   <th />
@@ -661,11 +686,25 @@ export default function HelpdeskDashboard({
               </thead>
 
               <tbody>
-                {filteredTickets.map(ticket => (
+                {filteredTickets.map(ticket => {
+                  const firstReply = ticket.comments[0]?.createdAt;
+                  const isDone =
+                    ticket.status === "RESOLVED" || ticket.status === "CLOSED";
+
+                  return (
                   <tr
                     key={ticket.id}
                     className="hd-ticket-row"
+                    tabIndex={0}
+                    aria-label={`Open ticket ${ticket.ticketNumber}`}
                     onClick={() => void openTicket(ticket.id)}
+                    onKeyDown={event => {
+                      if (event.target !== event.currentTarget) return;
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        void openTicket(ticket.id);
+                      }
+                    }}
                   >
                     <td>
                       <div className="ticket-title">
@@ -717,10 +756,28 @@ export default function HelpdeskDashboard({
                           {formatDate(ticket.closedAt)}
                         </div>
                       )}
-                      {isPastSla(ticket, slaHours) && (
+                      {isPastSla(ticket, slaHours, now ?? 0) && (
                         <div className="ticket-id ticket-overdue">
                           ● Past {slaHours}h SLA
                         </div>
+                      )}
+                    </td>
+                    <td>
+                      {firstReply ? (
+                        <span title={formatDate(firstReply)}>
+                          {formatHours(hoursBetween(ticket.createdAt, firstReply))}
+                        </span>
+                      ) : isDone ? (
+                        <span className="hd-unassigned">—</span>
+                      ) : now === null ? (
+                        <span className="hd-unassigned">Awaiting</span>
+                      ) : (
+                        <span
+                          className="hd-unassigned"
+                          title="No staff reply yet"
+                        >
+                          Awaiting · {formatHours(hoursBetween(ticket.createdAt, now))}
+                        </span>
                       )}
                     </td>
                     <td>
@@ -742,7 +799,8 @@ export default function HelpdeskDashboard({
                       </button>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -783,7 +841,10 @@ export default function HelpdeskDashboard({
             </div>
 
             {reportFeedback && (
-              <div className={`hd-alert hd-alert-${reportFeedback.type}`}>
+              <div
+                className={`hd-alert hd-alert-${reportFeedback.type}`}
+                role={reportFeedback.type === "error" ? "alert" : "status"}
+              >
                 <span>{reportFeedback.type === "success" ? "✓" : "!"}</span>
                 <span>{reportFeedback.message}</span>
                 <button
@@ -910,7 +971,10 @@ export default function HelpdeskDashboard({
             </div>
 
             {createFeedback && (
-              <div className={`hd-alert hd-alert-${createFeedback.type}`}>
+              <div
+                className={`hd-alert hd-alert-${createFeedback.type}`}
+                role={createFeedback.type === "error" ? "alert" : "status"}
+              >
                 <span>{createFeedback.type === "success" ? "✓" : "!"}</span>
                 <span>{createFeedback.message}</span>
                 <button
@@ -1088,6 +1152,17 @@ export default function HelpdeskDashboard({
                         ? (categoryLabels[detail.category] ?? detail.category)
                         : "Uncategorized"}{" "}
                       · Opened {formatDate(detail.createdAt)}
+                      {detail.comments[0]
+                        ? ` · First response ${formatHours(
+                            hoursBetween(
+                              detail.createdAt,
+                              detail.comments[0].createdAt
+                            )
+                          )}`
+                        : detail.status === "RESOLVED" ||
+                            detail.status === "CLOSED"
+                          ? ""
+                          : " · Awaiting first response"}
                     </p>
                   </div>
                   <button
@@ -1101,7 +1176,10 @@ export default function HelpdeskDashboard({
                 </div>
 
                 {detailFeedback && (
-                  <div className={`hd-alert hd-alert-${detailFeedback.type}`}>
+                  <div
+                    className={`hd-alert hd-alert-${detailFeedback.type}`}
+                    role={detailFeedback.type === "error" ? "alert" : "status"}
+                  >
                     <span>{detailFeedback.type === "success" ? "✓" : "!"}</span>
                     <span>{detailFeedback.message}</span>
                     <button

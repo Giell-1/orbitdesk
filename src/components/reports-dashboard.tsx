@@ -15,7 +15,7 @@ const rangeOptions: Array<{ value: ReportRange; label: string }> = [
 ];
 
 const assetStatusColors: Record<string, string> = {
-  ASSIGNED: "#4ade80",
+  ASSIGNED: "#0f9b0f",
   AVAILABLE: "#facc15",
   UNDER_MAINTENANCE: "#7dd3fc",
   DEFECTIVE: "#fb6464",
@@ -26,7 +26,7 @@ const assetStatusColors: Record<string, string> = {
 const ticketStatusColors: Record<string, string> = {
   PENDING: "#facc15",
   IN_PROGRESS: "#7dd3fc",
-  RESOLVED: "#4ade80",
+  RESOLVED: "#0f9b0f",
 };
 
 const priorityColors: Record<string, string> = {
@@ -37,14 +37,14 @@ const priorityColors: Record<string, string> = {
 };
 
 const categoryColors = [
-  "#4ade80",
+  "#0f9b0f",
   "#7dd3fc",
   "#facc15",
   "#a78bfa",
   "#fb923c",
   "#f472b6",
   "#94a3b8",
-  "#2dd4bf",
+  "#3fbf3f",
 ];
 
 function formatMoney(value: string) {
@@ -146,8 +146,8 @@ function TrendChart({ data }: { data: ReportsData["volume"] }) {
       >
         <defs>
           <linearGradient id="reportVolumeFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#4ade80" stopOpacity=".24" />
-            <stop offset="100%" stopColor="#4ade80" stopOpacity="0" />
+            <stop offset="0%" stopColor="#0f9b0f" stopOpacity=".24" />
+            <stop offset="100%" stopColor="#0f9b0f" stopOpacity="0" />
           </linearGradient>
         </defs>
 
@@ -187,7 +187,7 @@ function TrendChart({ data }: { data: ReportsData["volume"] }) {
             <polyline
               points={receivedLine}
               fill="none"
-              stroke="#4ade80"
+              stroke="#0f9b0f"
               strokeWidth="2.6"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -211,7 +211,7 @@ function TrendChart({ data }: { data: ReportsData["volume"] }) {
               cx={point.x}
               cy={point.y}
               r="2.6"
-              fill="#4ade80"
+              fill="#0f9b0f"
               stroke="#12251a"
               strokeWidth="1.5"
             />
@@ -259,7 +259,7 @@ function DistributionBars({
             <i
               style={{
                 width: `${(item.count / max) * 100}%`,
-                background: colors[item.key] ?? "#4ade80",
+                background: colors[item.key] ?? "#0f9b0f",
               }}
             />
           </div>
@@ -286,7 +286,7 @@ function Donut({
     const start = (before / Math.max(1, total)) * 360;
     const end = start + (item.count / Math.max(1, total)) * 360;
 
-    return `${assetStatusColors[item.key] ?? "#4ade80"} ${start}deg ${end}deg`;
+    return `${assetStatusColors[item.key] ?? "#0f9b0f"} ${start}deg ${end}deg`;
   });
   const gradient =
     segments.length > 0
@@ -614,7 +614,7 @@ export default function ReportsDashboard() {
               <p>Requests received and tickets resolved in the selected period.</p>
             </div>
             <div className="report-legend">
-              <span><i style={{ background: "#4ade80" }} /> Received</span>
+              <span><i style={{ background: "#0f9b0f" }} /> Received</span>
               <span><i style={{ background: "#facc15" }} /> Resolved</span>
             </div>
           </header>

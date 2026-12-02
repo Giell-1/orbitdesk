@@ -34,3 +34,45 @@ jobs:
 
       - name: Test
         run: npm test
+
+  visual:
+    needs: verify
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://orbitdesk:orbitdesk@localhost:5432/orbitdesk
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      # Baselines were captured with this Chrome build; keep it pinned so
+      # sub-pixel rendering stays stable across workflow runs.
+      - name: Set up Chrome
+        id: chrome
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: 158.0.8127.36
+
+      - name: Run auth visual regression
+        env:
+          CHROME_BIN: ${{ steps.chrome.outputs.chrome-path }}
+          VISUAL_MAX_DIFF_RATIO: "0.003"
+        run: npm run test:visual
+
+      - name: Upload visual diffs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: auth-visual-diffs
+          path: .visual-tmp
+          if-no-files-found: ignore

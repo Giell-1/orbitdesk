@@ -9,7 +9,7 @@ import { hashToken, isValidSessionToken } from "./tokens";
 const COOKIE_NAME = "orbitdesk_session";
 const SESSION_DAYS = 7;
 
-export async function createUserSession(userId: string) {
+export async function createUserSession(userId: string, remember = true) {
   const token = randomBytes(32).toString("hex");
   const expiresAt = new Date(
     Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000
@@ -31,7 +31,7 @@ export async function createUserSession(userId: string) {
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    expires: expiresAt,
+    ...(remember ? { expires: expiresAt } : {}),
   });
 }
 

@@ -4,6 +4,7 @@ import { requireAssetManagement } from "@/lib/auth";
 import { logoutAction } from "@/lib/auth-actions";
 import AmbientNetwork from "@/components/ambient-network";
 import ThemeToggle from "@/components/theme-toggle";
+import { OrbitLogoMark } from "@/components/orbitdesk-logo";
 import AssignmentManagement from "@/components/assignment-management";
 
 export const instant = false;
@@ -189,7 +190,7 @@ async function AssignmentsContent() {
       <AmbientNetwork />
       <header className="inventory-topbar">
         <a href="/assets" className="inventory-brand">
-          <span className="inventory-brand-mark">O</span>
+          <span className="inventory-brand-mark"><OrbitLogoMark /></span>
           <span>Orbit<strong>Desk</strong></span>
         </a>
         <div className="inventory-topbar-right">

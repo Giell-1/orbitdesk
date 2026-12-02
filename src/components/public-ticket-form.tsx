@@ -110,7 +110,10 @@ export default function PublicTicketForm({
       </div>
 
       {receipt && (
-        <div className="hd-alert hd-alert-success public-ticket-receipt">
+        <div
+          className="hd-alert hd-alert-success public-ticket-receipt"
+          role="status"
+        >
           <span>✓</span>
           <span>
             <strong>Ticket submitted</strong>
@@ -173,7 +176,7 @@ export default function PublicTicketForm({
             </div>
 
             {error && (
-              <div className="hd-alert hd-alert-error">
+              <div className="hd-alert hd-alert-error" role="alert">
                 <span>!</span>
                 <span>{error}</span>
               </div>

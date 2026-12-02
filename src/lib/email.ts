@@ -1,11 +1,18 @@
 import "server-only";
 
 export function appBaseUrl() {
-  return (
+  const explicit =
     process.env.NEXT_PUBLIC_APP_URL ??
     process.env.APP_URL ??
-    "http://localhost:3000"
-  ).replace(/\/$/, "");
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);
+
+  if (!explicit && process.env.NODE_ENV === "production") {
+    console.warn(
+      "ORBITDESK_APP_URL_MISSING: set NEXT_PUBLIC_APP_URL so email links point at the public site."
+    );
+  }
+
+  return (explicit ?? "http://localhost:3000").replace(/\/$/, "");
 }
 
 export function escapeHtml(value: string) {

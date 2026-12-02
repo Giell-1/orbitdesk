@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { readTicketAttachment } from "@/lib/ticket-attachments";
+import { verifyAttachmentToken } from "@/lib/attachment-tokens";
 
 function notFound() {
   return new Response("Attachment not found.", {
@@ -11,9 +12,8 @@ function notFound() {
 }
 
 /**
- * Serves a ticket attachment to helpdesk staff. Requesters can download their
- * own files by supplying the same ticket reference and email pair that the
- * public tracking form already requires.
+ * Serves a ticket attachment to helpdesk staff, or to a requester holding a
+ * short-lived signed token issued by a successful public ticket lookup.
  */
 export async function GET(
   request: NextRequest,
@@ -27,7 +27,6 @@ export async function GET(
       fileName: true,
       storageKey: true,
       mimeType: true,
-      ticket: { select: { ticketNumber: true, requesterEmail: true } },
     },
   });
 
@@ -40,19 +39,9 @@ export async function GET(
     !!user && (user.systemRole === "SUPER_ADMIN" || !!user.helpdeskRole);
 
   if (!isHelpdeskStaff) {
-    const ticketNumber = request.nextUrl.searchParams
-      .get("ticket")
-      ?.trim()
-      .toUpperCase();
-    const email = request.nextUrl.searchParams.get("email")?.trim().toLowerCase();
+    const token = request.nextUrl.searchParams.get("token");
 
-    const matchesTicket = ticketNumber === attachment.ticket.ticketNumber;
-    const matchesEmail =
-      !!email &&
-      !!attachment.ticket.requesterEmail &&
-      email === attachment.ticket.requesterEmail.toLowerCase();
-
-    if (!matchesTicket || !matchesEmail) {
+    if (!verifyAttachmentToken(id, token)) {
       return notFound();
     }
   }

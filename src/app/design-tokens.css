@@ -1,0 +1,334 @@
+/* ==========================================================================
+   ORBITDESK — DESIGN TOKENS (Batch 02)
+   Single source of truth for the premium glassmorphism design system.
+   Imported last in src/app/layout.tsx so these values win over any legacy
+   per-file token definitions. Do not redefine these variables elsewhere.
+   ========================================================================== */
+
+/* -------------------------------------------------------------------------- */
+/* 0. BRAND PRIMITIVES (raw, theme-independent)                               */
+/* -------------------------------------------------------------------------- */
+:root {
+  --od-brand-green-50:  #e8f7ee;
+  --od-brand-green-100: #c8ecd6;
+  --od-brand-green-200: #95d9b0;
+  --od-brand-green-300: #5fc488;
+  --od-brand-green-400: #36b36a;
+  --od-brand-green-500: #10b981;
+  --od-brand-green-600: #0f9b0f;
+  --od-brand-green-700: #0d7f19;
+  --od-brand-green-800: #0a6314;
+  --od-brand-green-900: #07470f;
+
+  --od-brand-yellow-400: #fde047;
+  --od-brand-yellow-500: #facc15;
+  --od-brand-yellow-600: #eab308;
+  --od-brand-yellow-700: #a16207;
+
+  --od-brand-charcoal-900: #05090a;
+  --od-brand-charcoal-800: #0c1114;
+  --od-brand-charcoal-700: #141b1f;
+  --od-brand-charcoal-600: #1b2428;
+  --od-brand-charcoal-500: #263438;
+
+  --od-brand-white: #ffffff;
+  --od-brand-off-white: #f4f8f6;
+
+  --od-brand-red-500: #ef4444;
+  --od-brand-blue-500: #38bdf8;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 1. SEMANTIC COLOR TOKENS — DARK THEME (default)                            */
+/* -------------------------------------------------------------------------- */
+:root,
+.app-root {
+  color-scheme: dark;
+
+  /* Backgrounds */
+  --od-bg:          #0c1114;
+  --od-bg-soft:     #101418;
+  --od-bg-elevated: #141b1f;
+
+  /* Surfaces */
+  --od-surface:     #141b1f;
+  --od-surface-2:   #171e22;
+  --od-surface-3:   #1b2428;
+  --od-surface-4:   #202b2f;
+
+  /* Glass panels */
+  --od-glass-bg:            rgba(20, 27, 31, 0.55);
+  --od-glass-bg-strong:     rgba(20, 27, 31, 0.72);
+  --od-glass-bg-subtle:     rgba(20, 27, 31, 0.32);
+  --od-glass-border:        rgba(255, 255, 255, 0.08);
+  --od-glass-border-strong: rgba(255, 255, 255, 0.14);
+  --od-glass-highlight:     rgba(255, 255, 255, 0.06);
+  --od-glass-shadow:        0 24px 60px -32px rgba(0, 0, 0, 0.85);
+
+  /* Lines */
+  --od-line:        rgba(255, 255, 255, 0.07);
+  --od-line-strong: rgba(255, 255, 255, 0.12);
+
+  /* Text */
+  --od-text:   #f8fafc;
+  --od-text-2: #a7b4b8;
+  --od-text-3: #718096;
+
+  /* Brand accents */
+  --od-accent:      var(--od-brand-green-600);
+  --od-accent-2:    var(--od-brand-green-400);
+  --od-accent-soft: rgba(15, 155, 15, 0.12);
+  --od-yellow:      var(--od-brand-yellow-500);
+  --od-red:         var(--od-brand-red-500);
+  --od-blue:        var(--od-brand-blue-500);
+
+  /* Shadows */
+  --od-shadow-sm: 0 4px 12px -4px rgba(0, 0, 0, 0.4);
+  --od-shadow-md: 0 12px 32px -12px rgba(0, 0, 0, 0.6);
+  --od-shadow-lg: 0 24px 60px -32px rgba(0, 0, 0, 0.85);
+  --od-shadow-xl: 0 40px 100px -40px rgba(0, 0, 0, 0.95);
+
+  /* Backdrop blur */
+  --od-blur-xs: 4px;
+  --od-blur-sm: 8px;
+  --od-blur-md: 16px;
+  --od-blur-lg: 24px;
+  --od-blur-xl: 32px;
+
+  /* Typography */
+  --od-font:       var(--font-lato), ui-sans-serif, system-ui, sans-serif;
+  --od-font-serif: var(--font-forum), Georgia, "Times New Roman", serif;
+  --od-mono:       var(--font-forum), var(--font-lato), Georgia, serif;
+
+  --od-text-xs:   0.75rem;
+  --od-text-sm:   0.875rem;
+  --od-text-base: 1rem;
+  --od-text-lg:   1.125rem;
+  --od-text-xl:   1.25rem;
+  --od-text-2xl:  1.5rem;
+  --od-text-3xl:  1.875rem;
+  --od-text-4xl:  2.25rem;
+
+  --od-leading-tight:  1.1;
+  --od-leading-snug:   1.25;
+  --od-leading-normal: 1.5;
+  --od-leading-relaxed: 1.625;
+
+  --od-weight-regular: 400;
+  --od-weight-medium:  500;
+  --od-weight-semi:    600;
+  --od-weight-bold:    700;
+
+  /* Border radius */
+  --od-r-xs:  6px;
+  --od-r-sm:  10px;
+  --od-r-md:  14px;
+  --od-r-lg:  18px;
+  --od-r-xl:  24px;
+  --od-r-2xl: 32px;
+  --od-r-full: 9999px;
+
+  /* Spacing scale (4px base) */
+  --od-space-0:  0;
+  --od-space-1:  0.25rem;
+  --od-space-2:  0.5rem;
+  --od-space-3:  0.75rem;
+  --od-space-4:  1rem;
+  --od-space-5:  1.25rem;
+  --od-space-6:  1.5rem;
+  --od-space-8:  2rem;
+  --od-space-10: 2.5rem;
+  --od-space-12: 3rem;
+  --od-space-16: 4rem;
+
+  /* Animation durations */
+  --od-dur-instant: 0ms;
+  --od-dur-fast:    120ms;
+  --od-dur-base:    200ms;
+  --od-dur-slow:    320ms;
+  --od-dur-slower:  500ms;
+  --od-dur-morph:   1200ms;
+
+  /* Easings */
+  --od-ease-out:    cubic-bezier(0.22, 1, 0.36, 1);
+  --od-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --od-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* Focus & hover */
+  --od-ring:        0 0 0 3px rgba(15, 155, 15, 0.16);
+  --od-ring-strong: 0 0 0 3px rgba(15, 155, 15, 0.32);
+  --od-hover-overlay: rgba(255, 255, 255, 0.04);
+  --od-active-overlay: rgba(255, 255, 255, 0.08);
+  --od-focus-outline: 2px solid var(--od-accent);
+
+  /* Semantic aliases (consumed by components) */
+  --background:            var(--od-bg);
+  --foreground:            var(--od-text);
+  --panel:                 var(--od-surface-2);
+  --panel-foreground:      var(--od-text-2);
+  --panel-solid:           var(--od-surface);
+  --card:                  var(--od-surface);
+  --card-foreground:       var(--od-text);
+  --card-hover:            var(--od-surface-2);
+  --muted:                 var(--od-text-2);
+  --muted-foreground:      var(--od-text-3);
+  --border:                var(--od-line);
+  --border-strong:         var(--od-line-strong);
+  --input:                 rgba(255, 255, 255, 0.03);
+  --input-foreground:      var(--od-text);
+  --placeholder:           var(--od-text-3);
+  --primary:               var(--od-accent);
+  --primary-foreground:     #04210f;
+  --secondary:             var(--od-surface-2);
+  --secondary-foreground:   var(--od-text);
+  --accent:                var(--od-accent-2);
+  --accent-foreground:     #03211d;
+  --popover:               var(--od-surface);
+  --popover-foreground:     var(--od-text);
+  --ring:                  var(--od-accent);
+  --text:                  var(--od-text);
+  --green:                 var(--od-accent);
+  --yellow:                var(--od-yellow);
+  --red:                   var(--od-red);
+  --blue:                  var(--od-blue);
+
+  /* Legacy aliases kept for compatibility */
+  --od-teal-deep: #122d2b;
+  --od-panel-2:   var(--od-surface-2);
+  --od-panel-3:   var(--od-surface-3);
+  --od-panel-4:   var(--od-surface-4);
+  --od-bg-soft:   var(--od-bg-soft);
+  --od-accent-soft: var(--od-accent-soft);
+}
+
+/* -------------------------------------------------------------------------- */
+/* 2. SEMANTIC COLOR TOKENS — LIGHT THEME                                     */
+/* -------------------------------------------------------------------------- */
+:root[data-theme="light"],
+[data-theme="light"] .app-root {
+  color-scheme: light;
+
+  --od-bg:          #eef3f1;
+  --od-bg-soft:     #f4f8f6;
+  --od-bg-elevated: #ffffff;
+
+  --od-surface:     #ffffff;
+  --od-surface-2:   #f7faf9;
+  --od-surface-3:   #eef4f1;
+  --od-surface-4:   #e6efeb;
+
+  --od-glass-bg:            rgba(255, 255, 255, 0.62);
+  --od-glass-bg-strong:     rgba(255, 255, 255, 0.78);
+  --od-glass-bg-subtle:     rgba(255, 255, 255, 0.4);
+  --od-glass-border:        rgba(14, 45, 38, 0.1);
+  --od-glass-border-strong: rgba(14, 45, 38, 0.18);
+  --od-glass-highlight:     rgba(255, 255, 255, 0.7);
+  --od-glass-shadow:        0 20px 48px -30px rgba(0, 45, 0, 0.35);
+
+  --od-line:        rgba(14, 45, 38, 0.1);
+  --od-line-strong: rgba(14, 45, 38, 0.18);
+
+  --od-text:   #0d1b18;
+  --od-text-2: #4d5f5b;
+  --od-text-3: #71807c;
+
+  --od-accent:      var(--od-brand-green-600);
+  --od-accent-2:    var(--od-brand-green-700);
+  --od-accent-soft: rgba(15, 155, 15, 0.1);
+  --od-yellow:      var(--od-brand-yellow-700);
+  --od-red:         #dc2626;
+  --od-blue:        #0284c7;
+
+  --od-shadow-sm: 0 4px 12px -4px rgba(0, 45, 0, 0.12);
+  --od-shadow-md: 0 12px 32px -12px rgba(0, 45, 0, 0.2);
+  --od-shadow-lg: 0 20px 48px -30px rgba(0, 45, 0, 0.35);
+  --od-shadow-xl: 0 30px 60px -30px rgba(0, 45, 0, 0.45);
+
+  --od-input: #ffffff;
+
+  --od-ring:        0 0 0 3px rgba(15, 155, 15, 0.16);
+  --od-ring-strong: 0 0 0 3px rgba(15, 155, 15, 0.32);
+  --od-hover-overlay:  rgba(0, 0, 0, 0.03);
+  --od-active-overlay: rgba(0, 0, 0, 0.06);
+
+  --background:            var(--od-bg);
+  --foreground:            var(--od-text);
+  --panel:                 var(--od-surface-2);
+  --panel-foreground:      var(--od-text-2);
+  --panel-solid:           var(--od-surface);
+  --card:                  var(--od-surface);
+  --card-foreground:       var(--od-text);
+  --card-hover:            var(--od-surface-2);
+  --muted:                 var(--od-text-2);
+  --muted-foreground:      var(--od-text-3);
+  --border:                var(--od-line);
+  --border-strong:         var(--od-line-strong);
+  --input:                 #ffffff;
+  --input-foreground:      var(--od-text);
+  --placeholder:           var(--od-text-3);
+  --primary:               var(--od-accent);
+  --primary-foreground:     #ffffff;
+  --secondary:             var(--od-surface-2);
+  --secondary-foreground:   var(--od-text);
+  --accent:                var(--od-accent-2);
+  --accent-foreground:     #ffffff;
+  --popover:               var(--od-surface);
+  --popover-foreground:     var(--od-text);
+  --ring:                  var(--od-accent);
+  --text:                  var(--od-text);
+  --green:                 var(--od-accent);
+  --yellow:                var(--od-yellow);
+  --red:                   var(--od-red);
+  --blue:                  var(--od-blue);
+}
+
+/* -------------------------------------------------------------------------- */
+/* 3. GLASS PANEL UTILITY (reusable)                                          */
+/* -------------------------------------------------------------------------- */
+.od-glass {
+  background: var(--od-glass-bg);
+  border: 1px solid var(--od-glass-border);
+  backdrop-filter: blur(var(--od-blur-md)) saturate(1.1);
+  -webkit-backdrop-filter: blur(var(--od-blur-md)) saturate(1.1);
+  box-shadow: var(--od-glass-shadow);
+  border-radius: var(--od-r-lg);
+}
+
+.od-glass-strong {
+  background: var(--od-glass-bg-strong);
+  border: 1px solid var(--od-glass-border-strong);
+  backdrop-filter: blur(var(--od-blur-lg)) saturate(1.2);
+  -webkit-backdrop-filter: blur(var(--od-blur-lg)) saturate(1.2);
+  box-shadow: var(--od-glass-shadow);
+  border-radius: var(--od-r-xl);
+}
+
+.od-glass-subtle {
+  background: var(--od-glass-bg-subtle);
+  border: 1px solid var(--od-glass-border);
+  backdrop-filter: blur(var(--od-blur-sm)) saturate(1.05);
+  -webkit-backdrop-filter: blur(var(--od-blur-sm)) saturate(1.05);
+  border-radius: var(--od-r-md);
+}
+
+/* -------------------------------------------------------------------------- */
+/* 4. ACCESSIBLE FOCUS (shared)                                               */
+/* -------------------------------------------------------------------------- */
+.od-focus-ring:focus-visible {
+  outline: none;
+  box-shadow: var(--od-ring-strong);
+  border-color: var(--od-accent);
+}
+
+/* -------------------------------------------------------------------------- */
+/* 5. REDUCED MOTION                                                          */
+/* -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --od-dur-fast:   0ms;
+    --od-dur-base:   0ms;
+    --od-dur-slow:   0ms;
+    --od-dur-slower: 0ms;
+    --od-dur-morph:  0ms;
+  }
+}

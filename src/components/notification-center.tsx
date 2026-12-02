@@ -44,7 +44,9 @@ export default function NotificationCenter() {
   useEffect(() => {
     // Deferred so the first fetch never becomes a synchronous effect setState.
     const initial = window.setTimeout(() => void load(), 0);
-    const timer = window.setInterval(() => void load(), POLL_INTERVAL);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void load();
+    }, POLL_INTERVAL);
     const onFocus = () => void load();
 
     window.addEventListener("focus", onFocus);
@@ -54,6 +56,18 @@ export default function NotificationCenter() {
       window.clearInterval(timer);
       window.removeEventListener("focus", onFocus);
     };
+  }, [load]);
+
+  // The admin shell renders its own bell in the top bar; it asks the single
+  // notification center to open instead of mounting a second poller.
+  useEffect(() => {
+    const openCenter = () => {
+      setOpen(true);
+      void load();
+    };
+    window.addEventListener("orbitdesk:open-notifications", openCenter);
+    return () =>
+      window.removeEventListener("orbitdesk:open-notifications", openCenter);
   }, [load]);
 
   useEffect(() => {
@@ -82,20 +96,26 @@ export default function NotificationCenter() {
   const { unread, items } = data;
 
   function markRead(id: string) {
-    setData(current =>
-      current
-        ? {
-            ...current,
-            unread: Math.max(0, current.unread - 1),
-            items: current.items.map(item =>
-              item.id === id && !item.readAt
-                ? { ...item, readAt: new Date().toISOString() }
-                : item
-            ),
-          }
-        : current
-    );
-    void markNotificationRead(id);
+    setData(current => {
+      if (!current) return current;
+
+      const target = current.items.find(item => item.id === id);
+      const wasUnread = Boolean(target && !target.readAt);
+
+      return {
+        ...current,
+        unread: wasUnread ? Math.max(0, current.unread - 1) : current.unread,
+        items: current.items.map(item =>
+          item.id === id && !item.readAt
+            ? { ...item, readAt: new Date().toISOString() }
+            : item
+        ),
+      };
+    });
+
+    if (data?.items.some(item => item.id === id && !item.readAt)) {
+      void markNotificationRead(id);
+    }
   }
 
   function markAllRead() {

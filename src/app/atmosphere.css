@@ -1,0 +1,106 @@
+/* Let the fixed atmosphere layer show through. */
+.app-root {
+  background: transparent;
+}
+
+/* ==========================================================================
+   ORBITDESK — ATMOSPHERIC BACKGROUND SYSTEM (Batch 03)
+   Fixed, non-scrolling backdrop. Two layers (dark/light) crossfade on theme
+   switch so gradients never snap. Sits behind AmbientNetwork and all content.
+   ========================================================================== */
+
+.od-atmosphere-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+
+.od-atmosphere-bg__layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--od-dur-slow, 320ms) var(--od-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+  will-change: opacity;
+}
+
+.app-root[data-theme="dark"]  .od-atmosphere-bg__dark  { opacity: 1; }
+.app-root[data-theme="light"] .od-atmosphere-bg__light { opacity: 1; }
+
+/* ---------- DARK LAYER ---------- */
+.od-atmosphere-bg__dark {
+  background: #101412 url('/dark.jpeg') center / cover no-repeat;
+}
+
+/* Soft emerald ambient illumination */
+.od-atmosphere-bg__dark::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(rgba(5, 10, 8, 0.55), rgba(5, 10, 8, 0.65)),
+    radial-gradient(900px 600px at 18% -8%,  rgba(23, 75, 50, 0.4), transparent 62%),
+    radial-gradient(700px 500px at 88% 6%,   rgba(23, 75, 50, 0.25), transparent 60%),
+    radial-gradient(600px 400px at 50% 110%, rgba(184, 217, 74, 0.06), transparent 60%);
+  pointer-events: none;
+}
+
+/* Technical grid texture (disabled in dark mode per request) */
+.od-atmosphere-bg__dark::after {
+  content: none;
+  display: none;
+}
+
+/* Vignette */
+.od-atmosphere-bg__dark .od-atmosphere-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 120% 90% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+  pointer-events: none;
+}
+
+/* ---------- LIGHT LAYER ---------- */
+.od-atmosphere-bg__light {
+  background: #F7F8F5 url('/light.jpeg') center / cover no-repeat;
+}
+
+.od-atmosphere-bg__light::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(rgba(247, 248, 245, 0.55), rgba(247, 248, 245, 0.65)),
+    radial-gradient(900px 600px at 18% -8%,  rgba(220, 235, 221, 0.5), transparent 62%),
+    radial-gradient(700px 500px at 88% 6%,   rgba(234, 240, 201, 0.4), transparent 60%),
+    radial-gradient(600px 400px at 50% 110%, rgba(238, 241, 235, 0.5), transparent 60%);
+  pointer-events: none;
+}
+
+.od-atmosphere-bg__light::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0, 0, 0, 0.018) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.018) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, black 40%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, black 40%, transparent 100%);
+  pointer-events: none;
+}
+
+.od-atmosphere-bg__light .od-atmosphere-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 120% 90% at 50% 50%, transparent 60%, rgba(0, 0, 0, 0.08) 100%);
+  pointer-events: none;
+}
+
+/* Reduced motion: disable crossfade animation (instant) */
+@media (prefers-reduced-motion: reduce) {
+  .od-atmosphere-bg__layer {
+    transition: none;
+  }
+}

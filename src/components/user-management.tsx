@@ -72,7 +72,7 @@ export default function UserManagement() {
     void run();
 
     const timer = window.setInterval(() => {
-      void refreshUsers(false);
+      if (!document.hidden) void refreshUsers(false);
     }, 30000);
 
     return () => window.clearInterval(timer);
@@ -135,6 +135,16 @@ export default function UserManagement() {
     if (needsRole && !draft.assetRole && !draft.helpdeskRole) {
       setErrorPopup(
         "No role assigned. Please select at least one Asset Inventory or Helpdesk role before saving."
+      );
+      return;
+    }
+
+    if (
+      draft.accountStatus === "PENDING" &&
+      (draft.assetRole || draft.helpdeskRole)
+    ) {
+      setErrorPopup(
+        "This account is still marked Pending. Set Account Status to Approved before saving so the user can sign in."
       );
       return;
     }
@@ -432,6 +442,17 @@ export default function UserManagement() {
                   <option value="REJECTED">Rejected</option>
                   <option value="SUSPENDED">Suspended</option>
                 </select>
+
+                {draft.accountStatus === "PENDING" &&
+                  (draft.assetRole || draft.helpdeskRole) && (
+                    <div className="um-status-warning" role="status">
+                      <strong>Still pending approval</strong>
+                      <span>
+                        Roles are assigned, but this user cannot sign in until
+                        Account Status is set to Approved.
+                      </span>
+                    </div>
+                  )}
               </div>
 
               <div className="um-permission-panel">
